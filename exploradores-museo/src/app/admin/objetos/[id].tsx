@@ -235,7 +235,7 @@ export default function DetalleObjetosScreen(){
             limpiarFotoVieja(imagenUrlOriginal, nuevaFotoUrl).catch((e) => console.error(e));
           }
 
-          Alert.alert('Exito', 'El objeto fue actualizado exitosamente');
+          Alert.alert('¡Listo!', 'El objeto fue actualizado exitosamente');
           router.replace("/admin/objetos");
         }else{
           Alert.alert('Error', 'Hubo un problema al actualizar el objeto');
@@ -249,10 +249,46 @@ export default function DetalleObjetosScreen(){
       }
     }
 
-    const confirmarEliminar = () => {
-        Alert.alert("¿Eliminar objeto?", "Esta acción no se puede deshacer", [
+    const confirmarEliminar = async () => {
+        // Contar qué se perdería: misiones que usan este objeto
+        let cantidadMisiones = 0;
+        try {
+            const respMisiones = await fetch(`${API_URL}/misiones`);
+            if (respMisiones.ok) {
+                const todas = await respMisiones.json();
+                cantidadMisiones = todas.filter((m: any) => m.objetoId === Number(id)).length;
+            }
+        } catch { /* si no se puede contar, el servidor igual bloquea el borrado en uso */ }
+
+        const enUso = cantidadMisiones > 0;
+        Alert.alert(
+            `¿Eliminar «${nombre}»?`,
+            enUso
+                ? `Se usa en ${cantidadMisiones} misión(es). Si lo eliminás, el servidor no lo va a permitir para no perder esas misiones ni las respuestas de los visitantes. Mejor desactivarlo.`
+                : "Esta acción no se puede deshacer.",
+            [
             {text: "Cancelar", style: "cancel"},
-            {text: "Eliminar", style: "destructive", onPress: async () => {
+            ...(enUso ? [{text: "Desactivar en su lugar", onPress: async () => {
+                setProcesando(true);
+                try {
+                    const resp = await adminFetch(`${API_URL}/objetos/${id}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ nombre, descripcion, datosHistoricos, codigoQr, activo: false }),
+                    });
+                    if (resp.ok) {
+                        Alert.alert('¡Listo!', 'El objeto quedó desactivado y ya no se ofrece a los visitantes');
+                        router.replace("/admin/objetos");
+                    } else {
+                        Alert.alert('Error', 'No se pudo desactivar el objeto');
+                        setProcesando(false);
+                    }
+                } catch {
+                    Alert.alert('Error', 'No se pudo conectar al servidor');
+                    setProcesando(false);
+                }
+            }}] : []),
+            {text: enUso ? "Eliminar igual" : "Eliminar", style: "destructive", onPress: async () => {
                 setProcesando(true);
                 try{
                   if(imagenUrl){
@@ -273,7 +309,7 @@ export default function DetalleObjetosScreen(){
                   });
 
                   if(respuesta.ok){
-                    Alert.alert('Exito', 'El objeto se eliminó del museo');
+                    Alert.alert('¡Listo!', 'El objeto se eliminó del museo');
                     router.replace("/admin/objetos");
                   } else{
                     Alert.alert('Error', 'Hubo un problema al borrar el objeto');
@@ -449,7 +485,7 @@ export default function DetalleObjetosScreen(){
           </View>
 
           <View>
-            <Text className="text-sm font-bold text-slate-700 mb-2 ml-1">Datos historicos</Text>
+            <Text className="text-sm font-bold text-slate-700 mb-2 ml-1">Datos históricos</Text>
             <TextInput 
               multiline numberOfLines={6}
               className="w-full rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-base text-zinc-900 focus:border-blue-500"
@@ -465,7 +501,7 @@ export default function DetalleObjetosScreen(){
 
       <View className="p-6 border-t border-slate-100 bg-white flex-row gap-4" style={{ paddingBottom: insets.bottom + 20 }}>
         <Pressable 
-          onPress={confirmarEliminar}
+          onPress={confirmarEliminar} accessibilityLabel="Eliminar objeto"
           className="h-14 w-14 bg-red-50 rounded-2xl items-center justify-center border border-red-100 active:bg-red-100"
         >
           <Ionicons name="trash-outline" size={24} color="#ef4444" />

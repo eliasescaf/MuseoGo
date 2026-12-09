@@ -95,7 +95,7 @@ export default function InsigniasScreen() {
 
       if (respuesta.ok) {
         setModalVisible(false);
-        Alert.alert("Exito", editable ? "La insignia fue actualizada" : "La insignia fue creada");
+        Alert.alert("¡Listo!", editable ? "La insignia fue actualizada" : "La insignia fue creada");
         cargarInsignias();
       } else {
         const error = await respuesta.json().catch(() => null);

@@ -10,6 +10,7 @@ import adminsRoutes from './routes/admins.routes';
 import insigniasRoutes from './routes/insignias.routes';
 import configuracionRoutes from './routes/configuracion.routes';
 import salasRoutes from './routes/salas.routes';
+import { prisma } from './prisma';
 
 
 const app = express()
@@ -24,15 +25,32 @@ if (!process.env.JWT_SECRET?.trim()) {
 }
 
 
-app.use(cors());
+// CORS restringido: las apps móviles no mandan Origin; en desarrollo se
+// permite localhost/red local. Ningún origen web externo queda habilitado.
+app.use(cors({
+    origin: (origin, callback) => {
+        if (!origin || /^https?:\/\/localhost(:\d+)?$/.test(origin) || /^https?:\/\/192\.168\.\d+\.\d+(:\d+)?$/.test(origin) || /^https?:\/\/10\.\d+\.\d+\.\d+(:\d+)?$/.test(origin)) {
+            return callback(null, true);
+        }
+        return callback(null, false);
+    }
+}));
 app.use(express.json());
 
 app.get('/', (req, res) => {
     res.json({ message: 'API FUNCIONANDO!'})
 })
 
-app.get('/api/ping', (req, res) => {
-    res.json({ status: 'pong', timestamp: new Date().toISOString() })
+// El ping consulta la base: mantiene despierto a Render y también despierta
+// a Supabase (el workflow keep-render-alive depende de este endpoint).
+app.get('/api/ping', async (req, res) => {
+    try {
+        await prisma.$queryRaw`SELECT 1`;
+        res.json({ status: 'pong', db: 'ok', timestamp: new Date().toISOString() })
+    } catch (error) {
+        console.error("Ping a la base falló:", error);
+        res.status(503).json({ status: 'error', db: 'down', timestamp: new Date().toISOString() })
+    }
 })
 
 app.use('/api/caminos', caminosRoutes);

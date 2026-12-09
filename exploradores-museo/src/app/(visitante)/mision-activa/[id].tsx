@@ -113,9 +113,17 @@ export default function MisionActivaScreen() {
 
     const esParcial = estadoResolucion === 'PARCIAL';
     const esExitoso = estadoResolucion === 'CORRECTO' || esParcial;
-    // La trivia no tiene reintento: si se falla, la misión se cierra con 0 puntos y se continúa
+    // Trivia y respuesta abierta ya reintentaron dentro de su componente:
+    // al llegar acá con INCORRECTO es el cierre de la misión (con respuesta
+    // revelada en la trivia). El QR incorrecto sí ofrece reintentar.
     const esTriviaFallida = estadoResolucion === 'INCORRECTO' && mision?.tipo === 'TRIVIA';
-    const comunicarContinuar = esExitoso || esTriviaFallida;
+    const comunicarContinuar = esExitoso || esTriviaFallida
+        || (estadoResolucion === 'INCORRECTO' && mision?.tipo === 'EXPLICACION');
+
+    const indiceActual = misionesCamino.findIndex(m => m.misionId?.toString() === id?.toString());
+    const textoProgreso = caminoId && misionesCamino.length > 0 && indiceActual >= 0
+        ? `Misión ${indiceActual + 1} de ${misionesCamino.length}`
+        : null;
 
     if (cargandoDatos || animacionEntrada) {
         return (
@@ -133,7 +141,7 @@ export default function MisionActivaScreen() {
     if (!mision) {
         return (
             <View key="error" className="flex-1 bg-slate-50 items-center justify-center px-6">
-                <Text className="text-lg text-slate-800 font-bold mb-2">Error de Sincronización</Text>
+                <Text className="text-lg text-slate-800 font-bold mb-2">Sin conexión</Text>
                 <Text className="text-center text-slate-500 mb-6">No se pudo cargar la misión. Volvé al inicio del camino e intentá nuevamente.</Text>
                 <Pressable onPress={() => router.back()} className="bg-blue-600 px-6 py-3 rounded-xl">
                     <Text className="text-white font-bold">Volver al Camino</Text>
@@ -196,6 +204,7 @@ export default function MisionActivaScreen() {
                             <>
                                 {/* Contexto compacto arriba */}
                                 <View className="px-6 py-6 bg-white shadow-sm">
+                                    {textoProgreso && <Text className="text-xs font-bold text-blue-600 uppercase tracking-widest mb-1">{textoProgreso}</Text>}
                                     <Text className="text-2xl font-black text-slate-800 mb-2">{mision.titulo}</Text>
                                     <Text className="text-base text-slate-600 leading-relaxed">{mision.descripcion}</Text>
                                 </View>
@@ -211,13 +220,14 @@ export default function MisionActivaScreen() {
                             /* FLUJOS PARA TRIVIA Y EXPLICACION */
                             <>
                                 <View className="px-6 py-6 bg-white shadow-sm mb-4">
+                                    {textoProgreso && <Text className="text-xs font-bold text-blue-600 uppercase tracking-widest mb-1">{textoProgreso}</Text>}
                                     <Text className="text-2xl font-black text-slate-800 mb-2">{mision.titulo}</Text>
                                     <Text className="text-base text-slate-600 leading-relaxed">{mision.descripcion}</Text>
                                 </View>
 
                                 {panelPista}
 
-                                {mision.tipo === 'TRIVIA' && <TriviaOpciones mision={mision} onEvaluar={manejarCompletado} usoPista={pistaUsada} />}
+                                {mision.tipo === 'TRIVIA' && <TriviaOpciones mision={mision} onEvaluar={manejarCompletado} usoPista={pistaUsada} onUsarPista={() => { setPistaUsada(true); setMostrarPista(true); }} />}
                                 {mision.tipo === 'EXPLICACION' && <RespuestaIA mision={mision} onEvaluar={manejarCompletado} usoPista={pistaUsada} />}
                             </>
                         )}
@@ -271,8 +281,8 @@ export default function MisionActivaScreen() {
                                 </View>
                             )}
 
-                            {/* Feedback para EXPLICACION parcial */}
-                            {mision.tipo === 'EXPLICACION' && esParcial && feedbackIA && (
+                            {/* Feedback para EXPLICACION (parcial o incorrecta): queda visible hasta continuar */}
+                            {mision.tipo === 'EXPLICACION' && feedbackIA && (
                                 <View className="w-full mb-8">
                                     <Text className="text-sm text-slate-500 text-center leading-relaxed italic">{feedbackIA}</Text>
                                 </View>

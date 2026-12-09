@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons, FontAwesome5 } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { API_URL } from '../../config/api';
+import { visitanteFetch } from '../../utils/visitanteApi';
 import { useVisitanteStore } from '../../store/useVisitanteStore';
 import Zoomable from '../../components/Zoomable';
 
@@ -70,8 +71,16 @@ export default function ResultadosCaminoScreen() {
     useEffect(() => {
         const fetchResultados = async () => {
             try {
-                const response = await fetch(`${API_URL}/visitantes/${visitanteId}/caminos/${caminoId}/resultados`);
-                
+                // Primero se finaliza (POST: verifica que todas las misiones tengan
+                // intento, marca completado y otorga insignias). Si todavía faltan
+                // misiones, el servidor responde 409 y se muestra la vista previa (GET).
+                const finResponse = visitanteId
+                    ? await visitanteFetch(`${API_URL}/visitantes/${visitanteId}/caminos/${caminoId}/finalizar`, { method: 'POST' })
+                    : null;
+                const response = finResponse?.ok
+                    ? finResponse
+                    : await visitanteFetch(`${API_URL}/visitantes/${visitanteId}/caminos/${caminoId}/resultados`);
+
                 if (response.ok) {
                     const data = await response.json();
                     setResultados({
@@ -95,10 +104,10 @@ export default function ResultadosCaminoScreen() {
                 // Multijugador: si hay una sala activa de este camino, traigo la
                 // posición en el ranking del grupo para mostrarla acá
                 if (visitanteId) {
-                    const salaResponse = await fetch(`${API_URL}/salas/activa/${visitanteId}`);
+                    const salaResponse = await visitanteFetch(`${API_URL}/salas/activa/${visitanteId}`);
                     const sala = await salaResponse.json();
                     if (sala?.id && sala?.camino?.id === Number(caminoId)) {
-                        const detalleSala = await fetch(`${API_URL}/salas/${sala.id}`).then(r => r.json());
+                        const detalleSala = await visitanteFetch(`${API_URL}/salas/${sala.id}`).then(r => r.json());
                         const filas = [...(detalleSala.participantes ?? [])].sort(
                             (a: any, b: any) => b.puntos - a.puntos
                         );

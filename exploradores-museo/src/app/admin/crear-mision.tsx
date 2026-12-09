@@ -22,9 +22,9 @@ const TIPOS_MISION = [
         titulo: "Trivia múltiple",
         descripcion: "Pregunta con opciones sobre piezas especificas",
         icono: "format-list-checks",
-        color: "bg-violet-500",
-        colorLight: "bg-violet-50",
-        textColor: "text-violet-600"
+        color: "bg-blue-500",
+        colorLight: "bg-blue-50",
+        textColor: "text-blue-600"
     },
     {
         id: "EXPLICACION",
@@ -86,7 +86,7 @@ export default function CrearMisionScreen() {
 
     const guardarMision = async () => {
         if(!titulo.trim() || !tipoSeleccionado){
-          Alert.alert("Error", "El titulo y el tipo son obligatorios");
+          Alert.alert("Error", "El título y el tipo son obligatorios");
           return;
         }
 
@@ -100,6 +100,12 @@ export default function CrearMisionScreen() {
           return;
         }
 
+        const puntosNum = parseInt(puntos);
+        if (!Number.isInteger(puntosNum) || puntosNum <= 0) {
+          Alert.alert("Puntos no válidos", "Los puntos tienen que ser un entero mayor que 0.");
+          return;
+        }
+
       setGuardando(true);
       
 
@@ -107,7 +113,7 @@ export default function CrearMisionScreen() {
         titulo,
         descripcion,
         tipo: tipoSeleccionado,
-        puntos: parseInt(puntos) || 10,
+        puntos: puntosNum,
         objetoId,
         pista: pista.trim() || null
       };
@@ -127,7 +133,7 @@ export default function CrearMisionScreen() {
         });
 
         if(respuesta.ok){
-          Alert.alert("Éxito", "La misión se creó correctamente");
+          Alert.alert("¡Listo!", "La misión se creó correctamente");
           router.replace("/admin/misiones");
         } else {
           Alert.alert("Error", "Hubo un problema al guardar en el servidor");
@@ -251,9 +257,13 @@ export default function CrearMisionScreen() {
                                 placeholder="Ej: 10"
                                 className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-800"
                             />
-                            <Text className="text-xs text-slate-400 mt-1 ml-1">
-                                Escribí cuántos puntos gana el visitante al completarla (solo el número).
-                            </Text>
+                            {puntos && (!Number.isInteger(parseInt(puntos)) || parseInt(puntos) <= 0) ? (
+                                <Text className="text-xs text-red-500 font-bold mt-1 ml-1">Tiene que ser mayor que 0</Text>
+                            ) : (
+                                <Text className="text-xs text-slate-400 mt-1 ml-1">
+                                    Escribí cuántos puntos gana el visitante al completarla (solo el número).
+                                </Text>
+                            )}
                         </View>
                         <View className="mb-6">
                             <Text className="text-sm font-bold text-slate-700 mb-2 ml-1">Pista (opcional)</Text>
@@ -267,7 +277,7 @@ export default function CrearMisionScreen() {
                                 style={{ minHeight: 80, textAlignVertical: 'top' }}
                             />
                             <Text className="text-xs text-slate-500 mt-2 ml-1">
-                                El visitante puede pedirla si falla. Al usarla, gana 30% menos puntos en esa misión.
+                                El visitante puede pedirla en cualquier momento; resta 30% de los puntos.
                             </Text>
                         </View>
 

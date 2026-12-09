@@ -53,19 +53,26 @@ export const createMision = async(req: Request, res: Response) => {
             pista
         } = req.body;
 
-        if (!titulo || !tipo) {
+        if (!titulo?.trim() || !tipo) {
             return res.status(400).json({ message: "El título y el tipo son obligatorios" });
+        }
+        if (!['QR_OBJETO', 'TRIVIA', 'EXPLICACION', 'ACERTIJO'].includes(tipo)) {
+            return res.status(400).json({ message: "Tipo de misión no válido" });
+        }
+        const puntosNumerico = puntos === undefined || puntos === null || puntos === '' ? 10 : Number(puntos);
+        if (!Number.isInteger(puntosNumerico) || puntosNumerico <= 0) {
+            return res.status(400).json({ message: "Los puntos tienen que ser un entero mayor que 0" });
         }
 
         const nuevaMision = await prisma.mision.create({
             data: {
-                titulo,
-                descripcion: descripcion || null,
+                titulo: titulo.trim(),
+                descripcion: descripcion?.trim() || null,
                 tipo,
-                puntos: puntos ? Number(puntos) : 10,
+                puntos: puntosNumerico,
                 objetoId: objetoId ? Number(objetoId) : null,
                 opciones: opciones ? JSON.stringify(opciones) : null,
-                respuestaCorrecta: respuestaCorrecta || null,
+                respuestaCorrecta: respuestaCorrecta?.trim() || null,
                 pista: pista?.trim() || null
             }
         });
@@ -148,20 +155,27 @@ export const updateMision = async(req: Request, res: Response) => {
         if (isNaN(idNumerico)) {
             return res.status(400).json({ error: "El ID proporcionado no es válido" });
         }
+        if (tipo !== undefined && !['QR_OBJETO', 'TRIVIA', 'EXPLICACION', 'ACERTIJO'].includes(tipo)) {
+            return res.status(400).json({ error: "Tipo de misión no válido" });
+        }
+        const puntosNumerico = puntos === undefined || puntos === null || puntos === '' ? 10 : Number(puntos);
+        if (!Number.isInteger(puntosNumerico) || puntosNumerico <= 0) {
+            return res.status(400).json({ error: "Los puntos tienen que ser un entero mayor que 0" });
+        }
 
         const misionActualizada = await prisma.mision.update({
             where: {
                 id: idNumerico
             },
             data: {
-                titulo,
-                descripcion: descripcion || null,
+                titulo: titulo?.trim(),
+                descripcion: descripcion?.trim() || null,
                 tipo,
                 activo: activo !== undefined ? activo : true,
-                puntos: puntos ? Number(puntos) : 10,
+                puntos: puntosNumerico,
                 objetoId: objetoId ? Number(objetoId) : null,
                 opciones: opciones ? JSON.stringify(opciones) : null,
-                respuestaCorrecta: respuestaCorrecta || null,
+                respuestaCorrecta: respuestaCorrecta?.trim() || null,
                 pista: pista?.trim() || null
             }
         });
@@ -177,6 +191,15 @@ export const updateMision = async(req: Request, res: Response) => {
 export const deleteMision = async (req: Request, res: Response) => {
     try{
         const {id} = req.params;
+
+        // Con historial de visitantes no se borra: se desactiva (borrado lógico)
+        const intentos = await prisma.intentoMision.count({ where: { misionId: Number(id) } });
+        if (intentos > 0) {
+            return res.status(409).json({
+                error: `Esta misión tiene ${intentos} respuesta(s) de visitantes. Desactivala en vez de eliminarla.`,
+                intentos
+            });
+        }
 
         await prisma.mision.delete({
             where: {

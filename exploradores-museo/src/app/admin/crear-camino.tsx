@@ -28,6 +28,8 @@ export default function CrearCaminoScreen() {
   
   const [nombre, setNombre] = useState("");
   const [duracion, setDuracion] = useState("");
+  const [imagenUrl, setImagenUrl] = useState("");
+  const [dificultad, setDificultad] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [guardando, setGuardando] = useState(false);
 
@@ -67,7 +69,12 @@ export default function CrearCaminoScreen() {
 
   const guardarCamino = async () => {
     if(!nombre.trim() || !descripcion.trim()){
-      Alert.alert("Error", "El nombre y la descripción son obligatorios.");
+      Alert.alert("Error", "Completá el nombre y la descripción.");
+      return;
+    }
+    const duracionNum = parseInt(duracion);
+    if (!Number.isInteger(duracionNum) || duracionNum <= 0) {
+      Alert.alert("Duración no válida", "La duración tiene que ser un entero mayor que 0 minutos.");
       return;
     }
 
@@ -82,8 +89,11 @@ export default function CrearCaminoScreen() {
         body: JSON.stringify({
           nombre: nombre,
           descripcion: descripcion,
-          duracion: parseInt(duracion) || 0,
-          activo: true,
+          duracion: duracionNum,
+          imagenUrl: imagenUrl.trim() || null,
+          dificultad: dificultad.trim() || null,
+          // Se crea oculto: se activa desde el detalle cuando tenga misiones
+          activo: false,
           caminoRequeridoId: caminoRequeridoId,
           misiones: misionesSeleccionadas.map((m, index) => ({
             misionId: m.id,
@@ -93,7 +103,7 @@ export default function CrearCaminoScreen() {
       });
       
       if(respuesta.ok){
-        Alert.alert("Exito", "El camino se creó correctamente");
+        Alert.alert("¡Listo!", "El camino se creó oculto. Abrí su detalle, agregá misiones y activalo cuando esté listo.");
         router.replace("/admin/caminos");
       } else {
         Alert.alert("Error", "Hubo un problema al crear el camino");
@@ -186,9 +196,37 @@ export default function CrearCaminoScreen() {
               value={duracion}
               onChangeText={setDuracion}
             />
-            <Text className="text-xs text-slate-400 mt-1 ml-1">
-              Escribí cuántos minutos dura el recorrido (solo el número).
+            {duracion && (!Number.isInteger(parseInt(duracion)) || parseInt(duracion) <= 0) ? (
+              <Text className="text-xs text-red-500 font-bold mt-1 ml-1">Tiene que ser mayor que 0</Text>
+            ) : (
+              <Text className="text-xs text-slate-400 mt-1 ml-1">
+                Escribí cuántos minutos dura el recorrido (solo el número).
+              </Text>
+            )}
+          </View>
+
+          <View>
+            <Text className="text-sm font-bold text-slate-700 mb-2 ml-1">
+              Imagen de portada (URL, opcional)
             </Text>
+            <Input
+              placeholder="https://…"
+              value={imagenUrl}
+              onChangeText={setImagenUrl}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </View>
+
+          <View>
+            <Text className="text-sm font-bold text-slate-700 mb-2 ml-1">
+              Dificultad (opcional)
+            </Text>
+            <Input
+              placeholder="Baja, Media o Alta (vacío = se calcula sola)"
+              value={dificultad}
+              onChangeText={setDificultad}
+            />
             <View className="bg-amber-50 border border-amber-200 rounded-2xl p-3 mt-2">
               <View className="mb-1.5">
                 <Text className="text-xs font-bold text-amber-800">

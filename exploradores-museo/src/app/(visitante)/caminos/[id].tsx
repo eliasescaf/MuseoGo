@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { API_URL } from '../../../config/api';
+import { visitanteFetch } from '../../../utils/visitanteApi';
 import { useVisitanteStore } from '../../../store/useVisitanteStore';
 import Zoomable from '../../../components/Zoomable';
 
@@ -48,7 +49,7 @@ export default function DetalleCaminoScreen() {
                 .then((data) => setMultijugadorOn(data.valor === 'ON'))
                 .catch(() => setMultijugadorOn(false));
             if (visitanteId) {
-                fetch(`${API_URL}/salas/activa/${visitanteId}`)
+                visitanteFetch(`${API_URL}/salas/activa/${visitanteId}`)
                     .then(r => r.json())
                     .then((sala) => setSalaActiva(sala?.id ? { id: sala.id, caminoId: sala.camino?.id } : null))
                     .catch(() => setSalaActiva(null));
@@ -62,7 +63,7 @@ export default function DetalleCaminoScreen() {
         if (creandoSala) return;
         setCreandoSala(true);
         try {
-            const respuesta = await fetch(`${API_URL}/salas`, {
+            const respuesta = await visitanteFetch(`${API_URL}/salas`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ caminoId: Number(id), visitanteId })
@@ -197,8 +198,9 @@ export default function DetalleCaminoScreen() {
                                         </Text>
                                         <View className="flex-row justify-between items-center mt-2">
                                             <Text className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-                                                {misionData.tipo === 'QR_OBJETO' ? 'Escaneo QR' : 
-                                                 misionData.tipo === 'EXPLICACION' ? 'Respuesta Libre' : 
+                                                {misionData.tipo === 'QR_OBJETO' ? 'Escanear' :
+                                                 (misionData.tipo === 'EXPLICACION' || misionData.tipo === 'ACERTIJO') ? 'Charla con el Curador' :
+                                                 misionData.tipo === 'TRIVIA' ? 'Trivia' :
                                                  misionData.tipo || 'Misión'}
                                             </Text>
                                             <View className="bg-amber-100 px-2 py-1 rounded-md flex-row items-center">

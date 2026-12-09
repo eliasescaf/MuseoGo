@@ -1,9 +1,11 @@
 import { useCallback, useRef, useState, useEffect } from 'react';
-import { View, Text, ScrollView, Pressable, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, ScrollView, Pressable, ActivityIndicator, Alert, Share } from 'react-native';
+import QRCode from 'react-native-qrcode-svg';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons, FontAwesome6 } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { API_URL } from '../../../config/api';
+import { visitanteFetch } from '../../../utils/visitanteApi';
 import { useVisitanteStore } from '../../../store/useVisitanteStore';
 import Zoomable from '../../../components/Zoomable';
 
@@ -37,10 +39,11 @@ export default function SalaScreen() {
     const [sala, setSala] = useState<SalaData | null>(null);
     const [cargando, setCargando] = useState(true);
     const [procesando, setProcesando] = useState(false);
+    const [mostrarQR, setMostrarQR] = useState(false);
 
     const cargarSala = useCallback(async () => {
         try {
-            const response = await fetch(`${API_URL}/salas/${id}`);
+            const response = await visitanteFetch(`${API_URL}/salas/${id}`);
             if (response.ok) {
                 setSala(await response.json());
             } else {
@@ -62,6 +65,25 @@ export default function SalaScreen() {
         }, [cargarSala])
     );
 
+    // "Jugar" va directo a la primera misión (sin pasar por el detalle del camino)
+    const irAJugar = async () => {
+        const caminoIdSala = sala?.camino?.id;
+        if (!caminoIdSala) return;
+        try {
+            const res = await fetch(`${API_URL}/caminos/${caminoIdSala}`);
+            if (res.ok) {
+                const data = await res.json();
+                const ordenadas = [...(data.misiones ?? [])].sort((a: any, b: any) => a.orden - b.orden);
+                const primera = ordenadas[0]?.mision;
+                if (primera?.id) {
+                    router.push(`/(visitante)/mision-activa/${primera.id}?caminoId=${caminoIdSala}`);
+                    return;
+                }
+            }
+        } catch { /* cae al detalle del camino */ }
+        router.push(`/(visitante)/caminos/${caminoIdSala}`);
+    };
+
     const esHost = sala?.hostId === visitanteId;
     const enEspera = sala?.estado === 'ESPERANDO';
     const enJuego = sala?.estado === 'EN_JUEGO';
@@ -70,13 +92,14 @@ export default function SalaScreen() {
     const iniciarPartida = async () => {
         setProcesando(true);
         try {
-            const respuesta = await fetch(`${API_URL}/salas/${id}/iniciar`, {
+            const respuesta = await visitanteFetch(`${API_URL}/salas/${id}/iniciar`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ visitanteId })
             });
-            if (respuesta.ok) cargarSala();
-            else {
+            if (respuesta.ok) {
+                await irAJugar();
+            } else {
                 const error = await respuesta.json().catch(() => null);
                 Alert.alert("Error", error?.error ?? "No se pudo iniciar la partida");
             }
@@ -93,7 +116,7 @@ export default function SalaScreen() {
             { text: "Finalizar", onPress: async () => {
                 setProcesando(true);
                 try {
-                    const respuesta = await fetch(`${API_URL}/salas/${id}/finalizar`, {
+                    const respuesta = await visitanteFetch(`${API_URL}/salas/${id}/finalizar`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ visitanteId })
@@ -114,7 +137,7 @@ export default function SalaScreen() {
             { text: esHost && enEspera ? "Cerrar" : "Salir", style: "destructive", onPress: async () => {
                 setProcesando(true);
                 try {
-                    const respuesta = await fetch(`${API_URL}/salas/${id}/abandonar`, {
+                    const respuesta = await visitanteFetch(`${API_URL}/salas/${id}/abandonar`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ visitanteId })
@@ -169,7 +192,7 @@ export default function SalaScreen() {
         <View className="flex-1 bg-slate-50" style={{ paddingTop: insets.top }}>
             {/* Header */}
             <View className="flex-row items-center px-4 py-4 border-b border-slate-100 bg-white">
-                <Pressable onPress={abandonar} disabled={procesando} className="p-2 -ml-2 active:bg-slate-100 rounded-full">
+                <Pressable onPress={finalizada ? () => router.replace('/(visitante)/caminos') : abandonar} disabled={procesando} className="p-2 -ml-2 active:bg-slate-100 rounded-full" accessibilityLabel="Volver">
                     <Ionicons name="chevron-back" size={26} color="#334155" />
                 </Pressable>
                 <Text className="text-lg font-bold text-slate-800 ml-2">Sala de grupo</Text>
@@ -206,6 +229,28 @@ export default function SalaScreen() {
                             <Text className="text-xs text-slate-500 mt-2 text-center">
                                 Compartí este código con tus compañeros para que entren a la sala
                             </Text>
+                            <View className="flex-row gap-3 mt-4">
+                                <Pressable
+                                    onPress={() => Share.share({ message: `Sumate a mi sala de MuseoGo con el PIN ${sala.codigo}` })}
+                                    className="bg-blue-600 px-4 py-2.5 rounded-2xl flex-row items-center active:bg-blue-700"
+                                >
+                                    <MaterialCommunityIcons name="share-variant" size={16} color="white" />
+                                    <Text className="text-white font-bold ml-2">Compartir</Text>
+                                </Pressable>
+                                <Pressable
+                                    onPress={() => setMostrarQR(!mostrarQR)}
+                                    className="bg-slate-100 px-4 py-2.5 rounded-2xl flex-row items-center active:bg-slate-200"
+                                >
+                                    <MaterialCommunityIcons name="qrcode" size={16} color="#334155" />
+                                    <Text className="text-slate-700 font-bold ml-2">{mostrarQR ? 'Ocultar QR' : 'Mostrar QR'}</Text>
+                                </Pressable>
+                            </View>
+                            {mostrarQR && (
+                                <View className="mt-4 bg-white p-3 rounded-2xl border border-slate-200 items-center">
+                                    <QRCode value={sala.codigo} size={140} />
+                                    <Text className="text-xs text-slate-500 mt-2">Apuntá la cámara para leer el PIN</Text>
+                                </View>
+                            )}
                         </View>
                     )}
                     {!enEspera && (
@@ -243,12 +288,12 @@ export default function SalaScreen() {
                 {/* Botón para jugar (GRP03): el grupo recorre el mismo camino */}
                 {enJuego && (
                     <Pressable
-                        onPress={() => router.push(`/(visitante)/caminos/${sala.camino?.id}`)}
+                        onPress={irAJugar}
                         className="w-full h-14 bg-blue-600 rounded-2xl items-center justify-center flex-row shadow-sm active:bg-blue-700 mb-6"
                     >
                         <MaterialCommunityIcons name="play-circle" size={22} color="white" />
                         <Text className="text-white font-bold text-lg ml-2">
-                            {finalizada ? 'Ver camino' : 'Ir a las misiones'}
+                            ¡A jugar!
                         </Text>
                     </Pressable>
                 )}

@@ -39,7 +39,7 @@ export const requireAdmin = async (req: Request, res: Response, next: NextFuncti
         }
 
         const adminId = Number(payload.sub);
-        if (!Number.isInteger(adminId)) {
+        if (payload.tipo !== 'admin' || !Number.isInteger(adminId)) {
             return res.status(401).json({ error: 'Token inválido o vencido' });
         }
 

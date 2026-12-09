@@ -75,6 +75,9 @@ export default function Screen() {
             <Pressable
               onPress={cambiarMultijugador}
               disabled={guardando}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: multijugador }}
+              accessibilityLabel="Multijugador"
               className={`w-14 h-8 rounded-full justify-center px-1 transition-colors ${multijugador ? 'bg-blue-500' : 'bg-slate-300'}`}
             >
               <View className={`w-6 h-6 bg-white rounded-full shadow-sm transition-transform ${multijugador ? 'translate-x-6' : 'translate-x-0'}`} />

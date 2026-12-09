@@ -1,9 +1,12 @@
 import { Request, Response } from "express";
 import { prisma } from "../prisma";
-import { evaluarRespuestaAbierta } from "../ai/evaluador";
+import { evaluarRespuestaAbierta, modeloActual, umbralAprobacion, VERSION_PROMPT } from "../ai/evaluador";
 
 const TIPOS_RESPUESTA_ABIERTA = new Set(["EXPLICACION", "ACERTIJO"]);
 const MAX_CARACTERES_RESPUESTA = 1500;
+// Trivia y respuesta abierta: 2 intentos por misión (el segundo vale la mitad
+// en la trivia; en la abierta permite mejorar con la devolución a la vista).
+const MAX_INTENTOS = 2;
 
 type ResultadoIntento = {
     puntaje: number;
@@ -14,16 +17,18 @@ type ResultadoIntento = {
 
 export const evaluarRespuesta = async (req: Request, res: Response) => {
     try {
-        const { visitanteId, misionId, respuesta, usoPista } = req.body ?? {};
+        // El visitante sale del token (requireVisitante), nunca del cuerpo
+        const visitanteAutenticado = req.visitante;
+        if (!visitanteAutenticado) {
+            return res.status(401).json({ error: "No autorizado: se requiere la sesión del visitante" });
+        }
+        const visitanteNumerico = visitanteAutenticado.id;
 
-        const visitanteNumerico = Number(visitanteId);
+        const { misionId, respuesta, usoPista } = req.body ?? {};
+
         const misionNumerica = Number(misionId);
         const textoRespuesta = typeof respuesta === "string" ? respuesta.trim() : "";
         const usoPistaBool = usoPista === true;
-
-        if (!Number.isInteger(visitanteNumerico) || visitanteNumerico <= 0) {
-            return res.status(400).json({ error: "El visitanteId no es válido" });
-        }
 
         if (!Number.isInteger(misionNumerica) || misionNumerica <= 0) {
             return res.status(400).json({ error: "El misionId no es válido" });
@@ -39,19 +44,10 @@ export const evaluarRespuesta = async (req: Request, res: Response) => {
             });
         }
 
-        const [visitante, mision] = await Promise.all([
-            prisma.visitante.findUnique({
-                where: { id: visitanteNumerico },
-            }),
-            prisma.mision.findUnique({
-                where: { id: misionNumerica },
-                include: { objeto: true },
-            }),
-        ]);
-
-        if (!visitante) {
-            return res.status(404).json({ error: "Visitante no encontrado" });
-        }
+        const mision = await prisma.mision.findUnique({
+            where: { id: misionNumerica },
+            include: { objeto: true },
+        });
 
         if (!mision) {
             return res.status(404).json({ error: "Misión no encontrada" });
@@ -68,7 +64,16 @@ export const evaluarRespuesta = async (req: Request, res: Response) => {
             },
         });
 
+        const esConIntentosLimitados = mision.tipo === "TRIVIA" || TIPOS_RESPUESTA_ABIERTA.has(mision.tipo);
+        if (esConIntentosLimitados && intentosPrevios >= MAX_INTENTOS) {
+            return res.status(400).json({
+                error: "Ya agotaste tus intentos en esta misión",
+                intentosAgotados: true,
+            });
+        }
+
         let resultado: ResultadoIntento;
+        let latenciaMs: number | null = null;
 
         if (mision.tipo === "QR_OBJETO") {
             resultado = evaluarQR(mision.objeto, mision.objetoId, textoRespuesta);
@@ -83,6 +88,7 @@ export const evaluarRespuesta = async (req: Request, res: Response) => {
                 .filter(Boolean)
                 .join("\n");
 
+            const inicio = Date.now();
             resultado = await evaluarRespuestaAbierta({
                 titulo: mision.titulo,
                 consigna: mision.descripcion ?? "",
@@ -90,8 +96,9 @@ export const evaluarRespuesta = async (req: Request, res: Response) => {
                 contextoObjeto,
                 respuestaVisitante: textoRespuesta,
             });
+            latenciaMs = Date.now() - inicio;
         } else if (mision.tipo === "TRIVIA") {
-            resultado = evaluarTrivia(mision, textoRespuesta);
+            resultado = evaluarTrivia(mision, textoRespuesta, intentosPrevios);
         } else {
             return res.status(400).json({
                 error: "Este tipo de misión no se evalúa con una respuesta de texto",
@@ -109,14 +116,24 @@ export const evaluarRespuesta = async (req: Request, res: Response) => {
                 evaluadoPorIA: resultado.evaluadoPorIA,
                 usoPista: usoPistaBool,
                 intentoNumero: intentosPrevios + 1,
+                modeloIA: resultado.evaluadoPorIA ? modeloActual() : null,
+                versionPrompt: resultado.evaluadoPorIA ? VERSION_PROMPT : null,
+                latenciaMs: resultado.evaluadoPorIA ? latenciaMs : null,
             },
         });
+
+        // Los puntos los calcula el servidor (mismo criterio que el resumen):
+        // puntaje 0-100 sobre los puntos de la misión, con penalización del 30% por pista.
+        const puntos = Math.round((mision.puntos * intento.puntaje) / 100 * (usoPistaBool ? 0.7 : 1));
+        const estado = intento.correcto ? 'CORRECTO' : intento.puntaje > 0 ? 'PARCIAL' : 'INCORRECTO';
 
         return res.json({
             intentoId: intento.id,
             intentoNumero: intento.intentoNumero,
             puntaje: intento.puntaje,
             correcto: intento.correcto,
+            estado,
+            puntos,
             feedback: intento.feedback,
             evaluadoPorIA: intento.evaluadoPorIA,
             usoPista: intento.usoPista,
@@ -154,7 +171,8 @@ function evaluarQR(
 
 function evaluarTrivia(
     mision: { respuestaCorrecta: string | null; opciones: string | null },
-    respuestaVisitante: string
+    respuestaVisitante: string,
+    intentosPrevios: number
 ): ResultadoIntento {
     let respuesta = respuestaVisitante;
     const indice = Number(respuestaVisitante);
@@ -173,17 +191,23 @@ function evaluarTrivia(
     const esperada = normalizarOpcion(mision.respuestaCorrecta ?? "");
     const recibida = normalizarOpcion(respuesta);
     const correcto = esperada.length > 0 && esperada === recibida;
+    const intentoNumero = intentosPrevios + 1;
 
     let feedback = "";
     if (correcto) {
-        feedback = "¡Correcto! Avanzá con la próxima misión.";
+        feedback = intentoNumero === 1
+            ? "¡Correcto! Avanzá con la próxima misión."
+            : "¡Correcto! Era tu segunda oportunidad: vale la mitad de los puntos.";
+    } else if (intentoNumero < MAX_INTENTOS) {
+        // Todavía queda un intento: no revelar la respuesta correcta
+        feedback = "¡Casi! Esa no es. Tenés un intento más, que vale la mitad de los puntos.";
     } else {
-        // Feedback más informativo para respuestas incorrectas
         feedback = `Esa opción no es correcta. La respuesta correcta es: "${mision.respuestaCorrecta}"`;
     }
 
     return {
-        puntaje: correcto ? 100 : 0,
+        // Segundo intento correcto: puntaje 50 (la mitad de los puntos)
+        puntaje: correcto ? (intentoNumero === 1 ? 100 : 50) : 0,
         correcto,
         feedback,
         evaluadoPorIA: false,

@@ -1,9 +1,10 @@
 import { useCallback, useRef, useState } from 'react';
-import { View, Text, ScrollView, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, Pressable, ActivityIndicator, Alert } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { API_URL } from '../../config/api';
+import { visitanteFetch } from '../../utils/visitanteApi';
 import { useVisitanteStore } from '../../store/useVisitanteStore';
 import Zoomable from '../../components/Zoomable';
 
@@ -36,11 +37,12 @@ const formatearFecha = (iso: string) => {
 export default function ProgresoScreen() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
-    const { alias } = useVisitanteStore();
+    const { alias, logout } = useVisitanteStore();
     const scrollRef = useRef(null);
 
     const [progreso, setProgreso] = useState<ProgresoData | null>(null);
     const [insignias, setInsignias] = useState<InsigniaData[]>([]);
+    const [todasInsignias, setTodasInsignias] = useState<Array<{ id: number; nombre: string; descripcion: string; activo: boolean }>>([]);
     const [cargando, setCargando] = useState(true);
 
     useFocusEffect(
@@ -53,14 +55,19 @@ export default function ProgresoScreen() {
                 }
                 setCargando(true);
                 try {
-                    const response = await fetch(`${API_URL}/visitantes/${visitanteId}/progreso`);
+                    const response = await visitanteFetch(`${API_URL}/visitantes/${visitanteId}/progreso`);
                     if (response.ok) {
                         setProgreso(await response.json());
                     }
                     // Insignias obtenidas por el visitante (VIS11)
-                    const respInsignias = await fetch(`${API_URL}/insignias/visitante/${visitanteId}`);
+                    const respInsignias = await visitanteFetch(`${API_URL}/insignias/visitante/${visitanteId}`);
                     if (respInsignias.ok) {
                         setInsignias(await respInsignias.json());
+                    }
+                    // Catálogo completo (para mostrar también las que faltan ganar)
+                    const respTodas = await fetch(`${API_URL}/insignias`);
+                    if (respTodas.ok) {
+                        setTodasInsignias(await respTodas.json());
                     }
                 } catch (error) {
                     console.error('Error fetching progreso:', error);
@@ -107,7 +114,16 @@ export default function ProgresoScreen() {
                                 {progreso?.puntosTotales ?? 0} PTS
                             </Text>
                             <Text className="text-sm text-blue-100">
-                                Puntos acumulados en el museo
+                                Explorador · nivel {Math.floor((progreso?.puntosTotales ?? 0) / 100) + 1}
+                            </Text>
+                            <View className="h-2 rounded-full bg-white/25 mt-3 overflow-hidden">
+                                <View
+                                    className="h-2 rounded-full bg-amber-400"
+                                    style={{ width: `${((progreso?.puntosTotales ?? 0) % 100)}%` }}
+                                />
+                            </View>
+                            <Text className="text-xs text-blue-100 mt-1.5">
+                                Faltan {(Math.floor((progreso?.puntosTotales ?? 0) / 100) + 1) * 100 - (progreso?.puntosTotales ?? 0)} pts para el nivel {Math.floor((progreso?.puntosTotales ?? 0) / 100) + 2}
                             </Text>
                         </View>
                         <View className="h-12 w-12 rounded-2xl bg-white/20 items-center justify-center shrink-0">
@@ -146,6 +162,36 @@ export default function ProgresoScreen() {
                             ))}
                         </>
                     )}
+
+                    {/* Insignias que faltan ganar: se muestran en gris, con la condición */}
+                    {(() => {
+                        const obtenidasIds = new Set(insignias.map(i => i.id));
+                        const faltantes = todasInsignias.filter(i => i.activo && !obtenidasIds.has(i.id));
+                        if (faltantes.length === 0) return null;
+                        return (
+                            <>
+                                <Text className="text-sm font-bold text-slate-400 uppercase tracking-widest mt-2">
+                                    Insignias por ganar ({insignias.length} de {todasInsignias.filter(i => i.activo).length})
+                                </Text>
+                                {faltantes.map((insignia) => (
+                                    <View
+                                        key={insignia.id}
+                                        className="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm flex-row items-center opacity-60"
+                                    >
+                                        <View className="h-11 w-11 rounded-2xl bg-slate-100 items-center justify-center shrink-0">
+                                            <Ionicons name="lock-closed" size={18} color="#94a3b8" />
+                                        </View>
+                                        <View className="flex-1 ml-3">
+                                            <Text className="text-base font-bold text-slate-600">{insignia.nombre}</Text>
+                                            <Text className="text-xs text-slate-500 mt-0.5" numberOfLines={2}>
+                                                {insignia.descripcion}
+                                            </Text>
+                                        </View>
+                                    </View>
+                                ))}
+                            </>
+                        );
+                    })()}
 
                     {!progreso || progreso.caminosCompletados.length === 0 ? (
                         <View className="items-center justify-center py-10">
@@ -204,6 +250,42 @@ export default function ProgresoScreen() {
                             </Pressable>
                         ))
                     )}
+
+                    {/* Borrar mis datos (cuenta del visitante) */}
+                    <Pressable
+                        onPress={() => {
+                            const visitanteId = useVisitanteStore.getState().id;
+                            if (!visitanteId) return;
+                            Alert.alert(
+                                '¿Borrar tu alias y tu progreso?',
+                                'Se eliminan tu alias, tus puntos, tus respuestas y tus insignias. Esta acción no se puede deshacer.',
+                                [
+                                    { text: 'Cancelar', style: 'cancel' },
+                                    {
+                                        text: 'Borrar mis datos',
+                                        style: 'destructive',
+                                        onPress: async () => {
+                                            try {
+                                                const resp = await visitanteFetch(`${API_URL}/visitantes/${visitanteId}`, { method: 'DELETE' });
+                                                if (resp.ok || resp.status === 204) {
+                                                    await logout();
+                                                    router.replace('/');
+                                                } else {
+                                                    Alert.alert('Error', 'No se pudieron borrar tus datos. Intentá de nuevo.');
+                                                }
+                                            } catch {
+                                                Alert.alert('Sin conexión', 'No pudimos borrar tus datos. Revisá tu conexión e intentá de nuevo.');
+                                            }
+                                        }
+                                    }
+                                ]
+                            );
+                        }}
+                        className="mt-4 items-center active:opacity-70"
+                        accessibilityLabel="Borrar mis datos"
+                    >
+                        <Text className="text-sm font-bold text-rose-600">Borrar mis datos</Text>
+                    </Pressable>
                 </View>
             </ScrollView>
         </View>

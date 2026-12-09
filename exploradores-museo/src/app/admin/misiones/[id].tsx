@@ -15,7 +15,7 @@ LogBox.ignoreLogs([
 
 const TIPOS_MISION = [
     { id: "QR_OBJETO", titulo: "Encontrar Objeto", icono: "qrcode-scan", color: "bg-blue-500" },
-    { id: "TRIVIA", titulo: "Trivia múltiple", icono: "format-list-checks", color: "bg-violet-500" },
+    { id: "TRIVIA", titulo: "Trivia múltiple", icono: "format-list-checks", color: "bg-blue-500" },
     { id: "EXPLICACION", titulo: "Respuesta abierta", icono: "text-box-edit-outline", color: "bg-amber-500" }
 ];
 
@@ -115,6 +115,11 @@ export default function DetalleMisionScreen(){
             Alert.alert("Error", "Las tres opciones de la trivia son obligatorias (la A es la correcta)");
             return;
         }
+        const puntosNum = parseInt(puntos);
+        if (!Number.isInteger(puntosNum) || puntosNum <= 0) {
+            Alert.alert("Puntos no válidos", "Los puntos tienen que ser un entero mayor que 0.");
+            return;
+        }
 
         setProcesando(true);
 
@@ -122,7 +127,7 @@ export default function DetalleMisionScreen(){
             titulo,
             descripcion,
             tipo: tipoSeleccionado,
-            puntos: parseInt(puntos) || 10,
+            puntos: puntosNum,
             objetoId,
             pista: pista.trim() || null,
             activo
@@ -143,7 +148,7 @@ export default function DetalleMisionScreen(){
             });
 
             if (respuesta.ok) {
-                Alert.alert("Éxito", "La misión fue actualizada correctamente");
+                Alert.alert("¡Listo!", "La misión fue actualizada correctamente");
                 router.replace("/admin/misiones");
             } else {
                 Alert.alert("Error", "Hubo un error al actualizar la misión");
@@ -170,7 +175,7 @@ export default function DetalleMisionScreen(){
                         });
 
                         if (respuesta.ok) {
-                            Alert.alert("Éxito", "La misión fue eliminada");
+                            Alert.alert("¡Listo!", "La misión fue eliminada");
                             router.replace("/admin/misiones");
                         } else {
                             Alert.alert("Error", "Hubo un problema al eliminar la misión");
@@ -283,9 +288,13 @@ export default function DetalleMisionScreen(){
 
                     <Text className="text-sm font-bold text-slate-700 mb-2 ml-1">Puntos de recompensa</Text>
                     <TextInput value={puntos} onChangeText={setPuntos} keyboardType="numeric" className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-800" />
-                    <Text className="text-xs text-slate-400 mt-1 ml-1">
-                        Escribí cuántos puntos gana el visitante al completarla (solo el número).
-                    </Text>
+                    {puntos && (!Number.isInteger(parseInt(puntos)) || parseInt(puntos) <= 0) ? (
+                        <Text className="text-xs text-red-500 font-bold mt-1 ml-1">Tiene que ser mayor que 0</Text>
+                    ) : (
+                        <Text className="text-xs text-slate-400 mt-1 ml-1">
+                            Escribí cuántos puntos gana el visitante al completarla (solo el número).
+                        </Text>
+                    )}
 
                     <Text className="text-sm font-bold text-slate-700 mb-2 ml-1 mt-4">Pista (opcional)</Text>
                     <TextInput
@@ -366,7 +375,7 @@ export default function DetalleMisionScreen(){
 
             <View className="p-6 border-t border-slate-100 bg-white flex-row gap-4" style={{ paddingBottom: insets.bottom + 20 }}>
                 <Pressable 
-                onPress={confirmarEliminar}
+                onPress={confirmarEliminar} accessibilityLabel="Eliminar misión"
                 className="h-14 w-14 bg-red-50 rounded-2xl items-center justify-center border border-red-100 active:bg-red-100"
                 >
                 <Ionicons name="trash-outline" size={24} color="#ef4444" />

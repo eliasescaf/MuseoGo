@@ -1,29 +1,44 @@
 import {Request, Response} from 'express';
 import {prisma} from '../prisma';
 import {evaluarInsignias} from '../utils/insignias';
+import {signVisitanteToken} from '../utils/auth';
+import {esElMismoVisitante} from '../middleware/requireVisitante';
+
+const ALIAS_REGEX = /^[A-Za-z0-9-]{2,30}$/;
 
 export const registrarVisitante = async (req: Request, res: Response) => {
     try{
         const {alias} = req.body;
-        if(!alias || alias.trim() === ""){
+        if(!alias || typeof alias !== 'string' || alias.trim() === ""){
             return res.status(400).json({message: "El alias es obligatorio"});
         }
+        const aliasLimpio = alias.trim();
+        if (!ALIAS_REGEX.test(aliasLimpio)) {
+            return res.status(400).json({message: "El alias solo puede tener letras, números o guiones (2 a 30 caracteres)"});
+        }
 
-        let visitante = await prisma.visitante.findUnique({
-            where: {
-                alias: alias.trim()
-            }
+        // Comparación sin distinción de mayúsculas: "Qa-visita" y "QA-Visita" son el mismo alias
+        let visitante = await prisma.visitante.findFirst({
+            where: { alias: { equals: aliasLimpio, mode: 'insensitive' } }
         });
 
-        if(!visitante){
+        if(visitante){
+            // Re-ingreso desde el mismo teléfono (tiene el token de ese visitante):
+            // devolvemos sus datos y un token nuevo. Desde otro teléfono, el alias está en uso.
+            if (!esElMismoVisitante(req, visitante.id)) {
+                return res.status(409).json({
+                    error: "Ese alias ya está en uso. ¿Sos vos? Si ya jugaste desde otro teléfono, pedile al equipo que lo libere o elegí otro alias.",
+                    code: "ALIAS_EN_USO"
+                });
+            }
+        } else {
             visitante = await prisma.visitante.create({
-                data: {
-                    alias: alias.trim()
-                }
+                data: { alias: aliasLimpio }
             });
         }
 
-        res.status(200).json(visitante);
+        const token = signVisitanteToken(visitante);
+        res.status(200).json({...visitante, token});
     }
     catch(error){
         console.error("Error al registrar visitante: ", error);
@@ -37,6 +52,9 @@ export const obtenerProgreso = async (req: Request, res: Response) => {
         const visitanteId = parseInt(req.params.visitanteId as string);
         if (isNaN(visitanteId)) {
             return res.status(400).json({ error: "ID inválido" });
+        }
+        if (!esElMismoVisitante(req, visitanteId)) {
+            return res.status(403).json({ error: "No podés ver el progreso de otro visitante" });
         }
 
         const visitante = await prisma.visitante.findUnique({
@@ -73,33 +91,49 @@ export const obtenerProgreso = async (req: Request, res: Response) => {
     }
 };
 
-export const obtenerResultadosCamino = async (req: Request, res: Response) => {
+// "Borrar mis datos": el visitante elimina su cuenta y su historial (con su token).
+export const borrarVisitante = async (req: Request, res: Response) => {
     try {
         const visitanteId = parseInt(req.params.visitanteId as string);
-        const caminoId = parseInt(req.params.caminoId as string);
-
-        if (isNaN(visitanteId) || isNaN(caminoId)) {
-            return res.status(400).json({ error: "IDs inválidos" });
+        if (isNaN(visitanteId) || !esElMismoVisitante(req, visitanteId)) {
+            return res.status(403).json({ error: "No podés borrar los datos de otro visitante" });
         }
 
+        await prisma.$transaction([
+            prisma.salaVisitante.deleteMany({ where: { visitanteId } }),
+            prisma.sala.deleteMany({ where: { hostVisitanteId: visitanteId } }),
+            prisma.intentoMision.deleteMany({ where: { visitanteId } }),
+            prisma.caminoCompletado.deleteMany({ where: { visitanteId } }),
+            prisma.insigniaVisitante.deleteMany({ where: { visitanteId } }),
+            prisma.visitante.delete({ where: { id: visitanteId } })
+        ]);
+
+        res.status(204).send();
+    } catch (error) {
+        console.error("Error al borrar el visitante: ", error);
+        res.status(500).json({ error: "No se pudieron borrar tus datos" });
+    }
+};
+
+// Cálculo de resultados de un camino. Con `persistir=false` (GET) solo lee:
+// NO marca el camino como completado, NO recalcula puntos guardados ni otorga
+// insignias. La escritura ocurre únicamente en finalizarCamino (POST), que
+// además verifica que todas las misiones tengan al menos un intento.
+const calcularResultados = async (visitanteId: number, caminoId: number, persistir: boolean) => {
         const camino = await prisma.camino.findUnique({
             where: { id: caminoId },
-            include: { misiones: { include: { mision: { select: { id: true, puntos: true } } } } }
+            include: { misiones: { include: { mision: { select: { id: true, puntos: true, titulo: true } } } } }
         });
 
         if (!camino) {
-            return res.status(404).json({ error: "Camino no encontrado" });
+            return { status: 404 as const, body: { error: "Camino no encontrado" } };
         }
 
         const misionIds = camino.misiones.map(m => m.misionId);
-        // Mapa misiónId -> puntos máximos de la misión (para convertir el puntaje 0-100 a puntos reales)
         const puntosMision = new Map<number, number>(
             camino.misiones.map(m => [m.misionId, m.mision?.puntos ?? 0])
         );
 
-        // La vuelta actual arranca cuando completó este camino por última vez.
-        // Así las estadísticas y las insignias reflejan este recorrido y no todos
-        // los intentos históricos (antes, repetir el camino impedía ganar insignias).
         const completadoPrevio = await prisma.caminoCompletado.findUnique({
             where: { visitanteId_caminoId: { visitanteId, caminoId } },
             select: { completadoEn: true, puntosGanados: true }
@@ -124,8 +158,6 @@ export const obtenerResultadosCamino = async (req: Request, res: Response) => {
             orderBy: { createdAt: 'asc' }
         });
 
-        // El intento guarda el puntaje de la IA (0-100); convertimos a puntos proporcionales.
-        // Si el visitante usó la pista, se aplica la penalización del 30%.
         const puntosGanados = intentosExitosos.reduce((sum, intento) => {
             const factorPista = intento.usoPista ? 0.7 : 1;
             return sum + Math.round((puntosMision.get(intento.misionId) ?? 0) * intento.puntaje / 100 * factorPista);
@@ -133,30 +165,21 @@ export const obtenerResultadosCamino = async (req: Request, res: Response) => {
         const misionesCorrectas = intentosExitosos.length;
         const puntosPosibles = camino.misiones.reduce((sum, m) => sum + (m.mision?.puntos ?? 0), 0);
 
-        // Estadísticas de la sesión para el resumen: solo los intentos de esta vuelta.
         const intentosDeLaVuelta = desdeUltimaVuelta
             ? todosLosIntentos.filter(i => i.createdAt > desdeUltimaVuelta)
             : todosLosIntentos;
-        // Si ya había completado el camino pero la vuelta actual quedó a mitad
-        // (empezó a repetirlo y no lo terminó), NO pisamos lo guardado: los
-        // puntos y estadísticas de la vuelta anterior siguen siendo los válidos.
         const correctosEnVuelta = new Set(
             intentosDeLaVuelta.filter(i => i.correcto).map(i => i.misionId)
         );
         const esRevisita = !!completadoPrevio && intentosDeLaVuelta.length === 0;
         const vueltaIncompleta = !!completadoPrevio && !esRevisita && correctosEnVuelta.size < misionIds.length;
         const usarGuardados = !!completadoPrevio && (esRevisita || vueltaIncompleta);
-        // Al reabrir los resultados de un camino ya completado no hay intentos nuevos:
-        // usamos el acumulado para que la pantalla siga mostrando sus números.
         const intentosParaResumen = usarGuardados || intentosDeLaVuelta.length === 0
             ? todosLosIntentos
             : intentosDeLaVuelta;
 
         const pistasUsadas = intentosParaResumen.filter(i => i.usoPista).length;
         const intentosFallidos = intentosParaResumen.filter(i => !i.correcto).length;
-        // Misión "perfecta": el primer intento de esa misión en la vuelta fue correcto
-        // y con puntaje >= 70. Debajo de 70 la IA la considera parcial (aunque sume puntos),
-        // así que no cuenta para esta insignia.
         const primerIntentoPorMision = new Map<number, (typeof intentosParaResumen)[number]>();
         for (const intento of intentosParaResumen) {
             if (!primerIntentoPorMision.has(intento.misionId)) {
@@ -166,15 +189,13 @@ export const obtenerResultadosCamino = async (req: Request, res: Response) => {
         const misionesPerfectas = [...primerIntentoPorMision.values()]
             .filter(i => i.correcto && i.puntaje >= 70).length;
 
-        // Caminos que este camino desbloquea (VIS13)
         const desbloqueados = await prisma.camino.findMany({
             where: { caminoRequeridoId: caminoId, activo: true },
             select: { id: true, nombre: true, descripcion: true, duracion: true }
         });
 
-        // Si es una revisita o la vuelta quedó a mitad, no movemos la fecha de
-        // completado (inicio de la próxima vuelta) ni pisamos los puntos guardados.
-        if (!usarGuardados) {
+        // Escritura: solo al finalizar (POST), nunca en el GET de resultados
+        if (persistir && !usarGuardados) {
             await prisma.caminoCompletado.upsert({
                 where: {
                     visitanteId_caminoId: { visitanteId, caminoId }
@@ -194,32 +215,29 @@ export const obtenerResultadosCamino = async (req: Request, res: Response) => {
         const todosLosCaminos = await prisma.caminoCompletado.findMany({
             where: { visitanteId }
         });
-        
+
         const puntosTotales = todosLosCaminos.reduce((sum, c) => sum + c.puntosGanados, 0);
 
-        await prisma.visitante.update({
-            where: { id: visitanteId },
-            data: { puntosTotales }
-        });
+        if (persistir) {
+            await prisma.visitante.update({
+                where: { id: visitanteId },
+                data: { puntosTotales }
+            });
+        }
 
-        // Insignias por estadísticas del camino (VIS11): se otorgan solo las nuevas
-        const insigniasNuevas = await evaluarInsignias(visitanteId, caminoId, {
-            pistasUsadas,
-            intentosFallidos,
-            misionesPerfectas,
-            totalMisiones: misionIds.length
-        });
+        const insigniasNuevas = persistir
+            ? await evaluarInsignias(visitanteId, caminoId, {
+                pistasUsadas,
+                intentosFallidos,
+                misionesPerfectas,
+                totalMisiones: misionIds.length
+            })
+            : [];
 
-        // Lo que se muestra: los puntos recalculados de la vuelta recién cerrada,
-        // o los guardados si es una revisita / vuelta a mitad (así coinciden con
-        // lo que lista Mi Progreso).
         const puntosGanadosMostrados = usarGuardados && completadoPrevio
             ? completadoPrevio.puntosGanados
             : puntosGanados;
 
-        // Todas las insignias que este visitante ganó en ESTE camino (registradas
-        // con este caminoId): así la pantalla de resultados siempre las muestra,
-        // no solo cuando son recién otorgadas.
         const insigniasDelCamino = await prisma.insigniaVisitante.findMany({
             where: { visitanteId, caminoId },
             include: { insignia: { select: { id: true, nombre: true, descripcion: true } } },
@@ -227,25 +245,94 @@ export const obtenerResultadosCamino = async (req: Request, res: Response) => {
         });
         const insigniasObtenidas = insigniasDelCamino.map(o => o.insignia);
 
-        return res.json({
-            camino: { titulo: camino.nombre },
-            puntosGanados: puntosGanadosMostrados,
-            puntosPosibles,
-            misionesCorrectas,
-            totalMisiones: misionIds.length,
-            puntosTotalesHistoricos: puntosTotales,
-            estadisticas: {
-                pistasUsadas,
-                intentosFallidos,
-                misionesPerfectas
-            },
-            insigniasObtenidas,
-            insigniasNuevas,
-            desbloqueados
-        });
+        return {
+            status: 200 as const,
+            body: {
+                camino: { titulo: camino.nombre },
+                puntosGanados: puntosGanadosMostrados,
+                puntosPosibles,
+                misionesCorrectas,
+                totalMisiones: misionIds.length,
+                puntosTotalesHistoricos: puntosTotales,
+                estadisticas: {
+                    pistasUsadas,
+                    intentosFallidos,
+                    misionesPerfectas
+                },
+                insigniasObtenidas,
+                insigniasNuevas,
+                desbloqueados
+            }
+        };
+};
+
+export const obtenerResultadosCamino = async (req: Request, res: Response) => {
+    try {
+        const visitanteId = parseInt(req.params.visitanteId as string);
+        const caminoId = parseInt(req.params.caminoId as string);
+
+        if (isNaN(visitanteId) || isNaN(caminoId)) {
+            return res.status(400).json({ error: "IDs inválidos" });
+        }
+        if (!esElMismoVisitante(req, visitanteId)) {
+            return res.status(403).json({ error: "No podés ver los resultados de otro visitante" });
+        }
+
+        const { status, body } = await calcularResultados(visitanteId, caminoId, false);
+        return res.status(status).json(body);
 
     } catch (error) {
         console.error("Error al calcular resultados:", error);
         return res.status(500).json({ error: "Fallo al procesar resultados" });
+    }
+};
+
+// POST /visitantes/:visitanteId/caminos/:caminoId/finalizar
+// Único punto que escribe: exige que todas las misiones del camino tengan
+// al menos un intento, recién entonces marca completado y otorga insignias.
+export const finalizarCamino = async (req: Request, res: Response) => {
+    try {
+        const visitanteId = parseInt(req.params.visitanteId as string);
+        const caminoId = parseInt(req.params.caminoId as string);
+
+        if (isNaN(visitanteId) || isNaN(caminoId)) {
+            return res.status(400).json({ error: "IDs inválidos" });
+        }
+        if (!esElMismoVisitante(req, visitanteId)) {
+            return res.status(403).json({ error: "No podés finalizar el camino de otro visitante" });
+        }
+
+        const caminoMisiones = await prisma.caminoMision.findMany({
+            where: { caminoId },
+            include: { mision: { select: { id: true, titulo: true } } }
+        });
+        if (caminoMisiones.length === 0) {
+            return res.status(404).json({ error: "Camino no encontrado o sin misiones" });
+        }
+
+        const misionIds = caminoMisiones.map(m => m.misionId);
+        const intentos = await prisma.intentoMision.findMany({
+            where: { visitanteId, misionId: { in: misionIds } },
+            select: { misionId: true },
+            distinct: ['misionId']
+        });
+        const conIntento = new Set(intentos.map(i => i.misionId));
+        const faltantes = caminoMisiones
+            .filter(m => !conIntento.has(m.misionId))
+            .map(m => ({ id: m.misionId, titulo: m.mision?.titulo ?? `#${m.misionId}` }));
+
+        if (faltantes.length > 0) {
+            return res.status(409).json({
+                error: "Todavía no resolviste todas las misiones del camino",
+                faltantes
+            });
+        }
+
+        const { status, body } = await calcularResultados(visitanteId, caminoId, true);
+        return res.status(status).json(body);
+
+    } catch (error) {
+        console.error("Error al finalizar el camino:", error);
+        return res.status(500).json({ error: "Fallo al finalizar el camino" });
     }
 };

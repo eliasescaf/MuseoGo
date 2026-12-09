@@ -15,8 +15,18 @@ export const getObjetos = async (req: Request, res: Response) => {
 export const createObjeto = async (req: Request, res: Response) => {
     try{
         const datos = req.body;
+        if (!datos.nombre?.trim() || !datos.descripcion?.trim() || !datos.codigoQr?.trim()) {
+            return res.status(400).json({message: 'El nombre, la descripción y el código QR son obligatorios'});
+        }
         const nuevoObjeto = await prisma.objeto.create({
-            data: datos
+            data: {
+                ...datos,
+                nombre: datos.nombre.trim(),
+                descripcion: datos.descripcion.trim(),
+                datosHistoricos: datos.datosHistoricos?.trim() || null,
+                codigoQr: datos.codigoQr.trim(),
+                imagenUrl: datos.imagenUrl?.trim() || null
+            }
         });
         
         res.status(201).json(nuevoObjeto);
@@ -64,9 +74,9 @@ export const updateObjeto = async (req: Request, res: Response) => {
         const objetoActualizado = await prisma.objeto.update({
             where: {id: idNumerico},
             data: {
-                nombre: datos.nombre,
-                descripcion: datos.descripcion,
-                datosHistoricos: datos.datosHistoricos,
+                nombre: typeof datos.nombre === 'string' ? datos.nombre.trim() : datos.nombre,
+                descripcion: typeof datos.descripcion === 'string' ? datos.descripcion.trim() : datos.descripcion,
+                datosHistoricos: typeof datos.datosHistoricos === 'string' ? (datos.datosHistoricos.trim() || null) : datos.datosHistoricos,
                 ...(datos.imagenUrl && {imagenUrl: datos.imagenUrl}),
                 activo: datos.activo
             }
@@ -83,6 +93,15 @@ export const updateObjeto = async (req: Request, res: Response) => {
 export const deleteObjeto = async (req: Request, res: Response) => {
     try{
         const {id} = req.params;
+
+        // En uso por misiones no se elimina (perdería misiones e historial): se desactiva
+        const misiones = await prisma.mision.count({ where: { objetoId: Number(id) } });
+        if (misiones > 0) {
+            return res.status(409).json({
+                error: `Este objeto se usa en ${misiones} misión(es). Desactivalo en vez de eliminarlo.`,
+                misiones
+            });
+        }
 
         await prisma.objeto.delete({
             where: {

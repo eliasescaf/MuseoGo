@@ -28,11 +28,12 @@ const salaActivaDe = async (visitanteId: number) => {
 
 export const crearSala = async (req: Request, res: Response) => {
     try {
-        const {caminoId, visitanteId} = req.body;
+        // El anfitrión sale del token del visitante, no del cuerpo
+        const {caminoId} = req.body;
         const caminoNumerico = Number(caminoId);
-        const visitanteNumerico = Number(visitanteId);
+        const visitanteNumerico = req.visitante!.id;
 
-        if (!Number.isInteger(caminoNumerico) || !Number.isInteger(visitanteNumerico)) {
+        if (!Number.isInteger(caminoNumerico)) {
             return res.status(400).json({error: "IDs inválidos"});
         }
 
@@ -78,11 +79,11 @@ export const crearSala = async (req: Request, res: Response) => {
 
 export const unirseSala = async (req: Request, res: Response) => {
     try {
-        const {codigo, visitanteId} = req.body;
-        const visitanteNumerico = Number(visitanteId);
+        const {codigo} = req.body;
+        const visitanteNumerico = req.visitante!.id;
 
-        if (!Number.isInteger(visitanteNumerico) || !codigo) {
-            return res.status(400).json({error: "Se requieren el PIN y el visitante"});
+        if (!codigo) {
+            return res.status(400).json({error: "Se requiere el PIN"});
         }
 
         if ((await configValor('MULTIJUGADOR')) !== 'ON') {
@@ -133,10 +134,7 @@ export const unirseSala = async (req: Request, res: Response) => {
 
 export const getSalaActiva = async (req: Request, res: Response) => {
     try {
-        const visitanteId = parseInt(req.params.visitanteId as string);
-        if (isNaN(visitanteId)) {
-            return res.status(400).json({error: "ID inválido"});
-        }
+        const visitanteId = req.visitante!.id;
         const sala = await salaActivaDe(visitanteId);
         if (!sala) return res.json(null);
         res.json(sala);
@@ -270,8 +268,7 @@ export const getSala = async (req: Request, res: Response) => {
 export const iniciarSala = async (req: Request, res: Response) => {
     try {
         const id = parseInt(req.params.id as string);
-        const {visitanteId} = req.body;
-        const visitanteNumerico = Number(visitanteId);
+        const visitanteNumerico = req.visitante!.id;
 
         const sala = await prisma.sala.findUnique({ where: { id } });
         if (!sala) return res.status(404).json({error: "Sala no encontrada"});
@@ -293,8 +290,7 @@ export const iniciarSala = async (req: Request, res: Response) => {
 export const finalizarSala = async (req: Request, res: Response) => {
     try {
         const id = parseInt(req.params.id as string);
-        const {visitanteId} = req.body;
-        const visitanteNumerico = Number(visitanteId);
+        const visitanteNumerico = req.visitante!.id;
 
         const sala = await prisma.sala.findUnique({ where: { id } });
         if (!sala) return res.status(404).json({error: "Sala no encontrada"});
@@ -319,8 +315,7 @@ export const finalizarSala = async (req: Request, res: Response) => {
 export const abandonarSala = async (req: Request, res: Response) => {
     try {
         const id = parseInt(req.params.id as string);
-        const {visitanteId} = req.body;
-        const visitanteNumerico = Number(visitanteId);
+        const visitanteNumerico = req.visitante!.id;
 
         const sala = await prisma.sala.findUnique({ where: { id } });
         if (!sala) return res.status(404).json({error: "Sala no encontrada"});

@@ -26,6 +26,8 @@ export default function DetalleCaminoScreen(){
     const [nombre, setNombre] = useState("");
     const [descripcion, setDescripcion] = useState("");
     const [duracion, setDuracion] = useState("");
+    const [imagenUrl, setImagenUrl] = useState("");
+    const [dificultad, setDificultad] = useState("");
     const [activo, setActivo] = useState(true);
     const [misionesSeleccionadas, setMisionesSeleccionadas] = useState<any[]>([]);
 
@@ -76,6 +78,8 @@ export default function DetalleCaminoScreen(){
                     setNombre(camino.nombre);
                     setDescripcion(camino.descripcion);
                     setDuracion(camino.duracion ? camino.duracion.toString() : "");
+                    setImagenUrl(camino.imagenUrl || "");
+                    setDificultad(camino.dificultad || "");
                     setActivo(camino.activo);
                     setCaminoRequeridoId(camino.caminoRequeridoId ?? null);
 
@@ -116,7 +120,11 @@ export default function DetalleCaminoScreen(){
     const editarCamino = async () => {
         try {
             if (!nombre.trim() || !descripcion.trim()) {
-                Alert.alert("Error", "El nombre y la descripcion no pueden estar vacios");
+                Alert.alert("Error", "Completá el nombre y la descripción");
+                return;
+            }
+            if (!Number.isInteger(Number(duracion)) || Number(duracion) <= 0) {
+                Alert.alert("Duración no válida", "La duración tiene que ser un entero mayor que 0 minutos.");
                 return;
             }
 
@@ -129,6 +137,8 @@ export default function DetalleCaminoScreen(){
                     nombre,
                     descripcion,
                     duracion: Number(duracion),
+                    imagenUrl: imagenUrl.trim() || null,
+                    dificultad: dificultad.trim() || null,
                     activo,
                     caminoRequeridoId,
                     misiones: misionesSeleccionadas.map((m, index) => ({
@@ -139,7 +149,7 @@ export default function DetalleCaminoScreen(){
             });
 
             if (respuesta.ok) {
-                Alert.alert("Éxito", "El camino fue actualizado correctamente");
+                Alert.alert("¡Listo!", "El camino fue actualizado correctamente");
                 router.replace("/admin/caminos");
             } else {
                 Alert.alert("Error", "Hubo un error al actualizar el camino");
@@ -166,7 +176,7 @@ export default function DetalleCaminoScreen(){
                             const respuesta = await adminFetch(`${API_URL}/caminos/${id}/duplicar`, { method: 'POST' });
                             if (respuesta.ok) {
                                 const copia = await respuesta.json();
-                                Alert.alert("Exito", `Se creó "${copia.nombre}". Está inactiva: ajustála y activála cuando quieras.`);
+                                Alert.alert("¡Listo!", `Se creó "${copia.nombre}". Está inactiva: ajustála y activála cuando quieras.`);
                                 // Reseteamos antes de navegar: si el componente se reutiliza
                                 // con el id de la copia, el estado no se re-inicializa solo
                                 setProcesando(false);
@@ -198,7 +208,7 @@ export default function DetalleCaminoScreen(){
                     const respuesta = await adminFetch(`${API_URL}/caminos/${id}`, { method: 'DELETE' });
 
                     if (respuesta.ok) {
-                        Alert.alert("Éxito", "El camino fue eliminado");
+                        Alert.alert("¡Listo!", "El camino fue eliminado");
                         router.replace("/admin/caminos")
                     } else {
                         Alert.alert("Error", "Hubo un problema al eliminar el camino");
@@ -286,9 +296,23 @@ export default function DetalleCaminoScreen(){
                     <View>
                         <Text className="text-sm font-bold text-slate-700 mb-2 ml-1">Duración estimada (minutos)</Text>
                         <Input placeholder="Ej: 45" keyboardType="numeric" value={duracion} onChangeText={setDuracion} />
-                        <Text className="text-xs text-slate-400 mt-1 ml-1">
-                            Escribí cuántos minutos dura el recorrido (solo el número).
-                        </Text>
+                        {duracion && (!Number.isInteger(parseInt(duracion)) || parseInt(duracion) <= 0) ? (
+                            <Text className="text-xs text-red-500 font-bold mt-1 ml-1">Tiene que ser mayor que 0</Text>
+                        ) : (
+                            <Text className="text-xs text-slate-400 mt-1 ml-1">
+                                Escribí cuántos minutos dura el recorrido (solo el número).
+                            </Text>
+                        )}
+                    </View>
+
+                    <View>
+                        <Text className="text-sm font-bold text-slate-700 mb-2 ml-1">Imagen de portada (URL, opcional)</Text>
+                        <Input placeholder="https://…" value={imagenUrl} onChangeText={setImagenUrl} autoCapitalize="none" autoCorrect={false} />
+                    </View>
+
+                    <View>
+                        <Text className="text-sm font-bold text-slate-700 mb-2 ml-1">Dificultad (opcional)</Text>
+                        <Input placeholder="Baja, Media o Alta (vacío = se calcula sola)" value={dificultad} onChangeText={setDificultad} />
                     </View>
 
                     <View>
@@ -391,10 +415,13 @@ export default function DetalleCaminoScreen(){
                 <View className="flex-row items-center justify-between py-4 border-t border-slate-100 mt-6">
                     <View>
                         <Text className="text-base font-bold text-slate-800">Camino Activo</Text>
-                        <Text className="text-xs text-slate-500">Visible para los visitantes</Text>
+                        <Text className="text-xs text-slate-500">{activo ? 'Visible para los visitantes' : 'Oculto para los visitantes'}</Text>
                     </View>
                     <Pressable 
                         onPress={() => setActivo(!activo)}
+                        accessibilityRole="switch"
+                        accessibilityState={{ checked: activo }}
+                        accessibilityLabel="Camino activo"
                         className={`w-14 h-8 rounded-full justify-center px-1 transition-colors ${activo ? 'bg-emerald-500' : 'bg-slate-300'}`}
                     >
                         <View className={`w-6 h-6 bg-white rounded-full shadow-sm transition-transform ${activo ? 'translate-x-6' : 'translate-x-0'}`} />
@@ -403,7 +430,7 @@ export default function DetalleCaminoScreen(){
             </ScrollView>
 
             <View className="p-6 border-t border-slate-100 bg-white flex-row gap-4" style={{ paddingBottom: insets.bottom + 20 }}>
-                <Pressable onPress={confirmarEliminar} className="h-14 w-14 bg-red-50 rounded-2xl items-center justify-center border border-red-100 active:bg-red-100">
+                <Pressable onPress={confirmarEliminar} accessibilityLabel="Eliminar camino" className="h-14 w-14 bg-red-50 rounded-2xl items-center justify-center border border-red-100 active:bg-red-100">
                     <Ionicons name="trash-outline" size={24} color="#ef4444" />
                 </Pressable>
                 

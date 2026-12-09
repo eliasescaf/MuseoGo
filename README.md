@@ -52,4 +52,33 @@ Un visitante puede **crear una sala con un PIN de 6 dígitos** y compartirlo con
 ---
 
 
+## 🛠️ Desarrollo local
+
+Requisitos: Node.js 22+, `pnpm`.
+
+**Backend** (Express + Prisma + Postgres en Supabase):
+
+```bash
+cd backend
+pnpm install
+cp .env.example .env   # completar DATABASE_URL, GROQ_API_KEY, JWT_SECRET y ADMIN_PASSWORD
+pnpm prisma migrate deploy
+pnpm prisma db seed    # crea/actualiza el admin con ADMIN_PASSWORD
+pnpm dev               # API en http://localhost:3000/api
+```
+
+**App** (Expo + React Native):
+
+```bash
+cd exploradores-museo
+pnpm install
+npx expo start
+```
+
+En desarrollo la app detecta la IP de tu PC automáticamente y apunta al backend local; los builds de EAS apuntan al servidor desplegado. Ver [PRIVACY.md](PRIVACY.md) para la política de privacidad.
+
+Última versión instalable: [releases en GitHub](https://github.com/eliasescaf/MuseoGo/releases).
+
+---
+
 Desarrollado con Expo + React Native + Node.js + Supabase.

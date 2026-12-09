@@ -43,3 +43,40 @@ export const loginAdmin = async (req: Request, res: Response) => {
         res.status(500).json({error: "Hubo un error al ingresar"});
     }
 }
+
+// Indicadores del panel: visitantes de hoy, caminos activos y la misión con más fallos (solo admin)
+export const getStatsAdmin = async (req: Request, res: Response) => {
+    try {
+        const inicioHoy = new Date();
+        inicioHoy.setHours(0, 0, 0, 0);
+
+        const [visitantesHoy, caminosActivos, intentosPorMision] = await Promise.all([
+            prisma.visitante.count({ where: { createdAt: { gte: inicioHoy } } }),
+            prisma.camino.count({ where: { activo: true } }),
+            prisma.intentoMision.groupBy({
+                by: ['misionId'],
+                where: { correcto: false },
+                _count: { _all: true },
+                orderBy: { _count: { misionId: 'desc' } },
+                take: 1
+            })
+        ]);
+
+        let misionConMasFallos: { titulo: string; fallos: number } | null = null;
+        if (intentosPorMision.length > 0) {
+            const mision = await prisma.mision.findUnique({
+                where: { id: intentosPorMision[0].misionId },
+                select: { titulo: true }
+            });
+            misionConMasFallos = {
+                titulo: mision?.titulo ?? 'Misión eliminada',
+                fallos: intentosPorMision[0]._count._all
+            };
+        }
+
+        res.json({ visitantesHoy, caminosActivos, misionConMasFallos });
+    } catch (error) {
+        console.error("Error al obtener estadísticas del admin: ", error);
+        res.status(500).json({ error: "Hubo un error al obtener las estadísticas" });
+    }
+}

@@ -57,7 +57,7 @@ export default function MisionesScreen() {
           </View>
           <View className="flex-1">
             <Text className="text-lg font-bold text-white">
-              Crear Nueva Mision
+              Crear nueva misión
             </Text>
             <Text className="text-xs font-medium text-blue-100 mt-0.5">
               Armar una nueva misión

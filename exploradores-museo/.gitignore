@@ -43,3 +43,9 @@ example
 /ios
 /android
 .env
+
+# Herramientas de asistentes de IA (locales, no van al repo)
+.agents/
+.claude/
+.cursor/
+.devin/

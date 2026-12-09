@@ -12,6 +12,10 @@ model Camino {
   nombre      String
   descripcion String
   duracion    Int
+  // Imagen opcional de portada (ADM03) y dificultad elegida por el admin;
+  // si dificultad está vacía se calcula desde duración y cantidad de misiones.
+  imagenUrl   String?
+  dificultad  String?
   activo      Boolean @default(false)
 
   caminoRequeridoId Int?
@@ -39,7 +43,8 @@ model Mision {
   pista             String?
 
   objetoId Int?
-  objeto   Objeto? @relation(fields: [objetoId], references: [id], onDelete: Cascade)
+  // Restrict: borrar un objeto en uso no debe arrastrar misiones ni historial
+  objeto   Objeto? @relation(fields: [objetoId], references: [id], onDelete: Restrict)
 
   caminos  CaminoMision[]
   intentos IntentoMision[]
@@ -54,6 +59,7 @@ model CaminoMision {
   mision Mision @relation(fields: [misionId], references: [id], onDelete: Cascade)
 
   @@id([caminoId, misionId])
+  @@unique([caminoId, orden])
 }
 
 model Objeto {
@@ -105,10 +111,15 @@ model IntentoMision {
   evaluadoPorIA Boolean  @default(false)
   usoPista      Boolean  @default(false)
   intentoNumero Int
+  // Trazabilidad de la evaluación con IA: qué modelo y prompt evaluaron, y cuánto tardó
+  modeloIA      String?
+  versionPrompt String?
+  latenciaMs    Int?
   createdAt     DateTime @default(now())
 
   visitante Visitante @relation(fields: [visitanteId], references: [id], onDelete: Cascade)
-  mision    Mision    @relation(fields: [misionId], references: [id], onDelete: Cascade)
+  // Restrict: una misión con respuestas de visitantes no se borra (se desactiva)
+  mision    Mision    @relation(fields: [misionId], references: [id], onDelete: Restrict)
 
   @@index([visitanteId, misionId])
 }
@@ -121,7 +132,8 @@ model CaminoCompletado {
   completadoEn  DateTime @default(now())
 
   visitante Visitante @relation(fields: [visitanteId], references: [id], onDelete: Cascade)
-  camino    Camino    @relation(fields: [caminoId], references: [id], onDelete: Cascade)
+  // Restrict: un camino completado por visitantes no se borra (se desactiva)
+  camino    Camino    @relation(fields: [caminoId], references: [id], onDelete: Restrict)
 
   @@unique([visitanteId, caminoId])
 }

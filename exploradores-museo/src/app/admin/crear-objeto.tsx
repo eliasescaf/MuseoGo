@@ -167,7 +167,7 @@ export default function CrearObjetoScreen() {
       })
 
       if(respuesta.ok){
-        Alert.alert("Exito", "El objeto se creó correctamente");
+        Alert.alert("¡Listo!", "El objeto se creó correctamente");
         router.replace("/admin/objetos");
       } else {
         Alert.alert("Error", "Hubo un problema al crear el objeto");
@@ -277,7 +277,7 @@ export default function CrearObjetoScreen() {
 
           <View>
             <Text className="text-sm font-bold text-slate-700 mb-2 ml-1">
-             Datos historicos
+             Datos históricos
             </Text>
             <TextInput
               placeholder="Descripción más extensa que leerá el visitante en la app y que utilizará el Curador IA"

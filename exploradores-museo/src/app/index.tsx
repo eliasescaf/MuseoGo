@@ -2,9 +2,11 @@ import { FontAwesome6, Ionicons } from '@expo/vector-icons';
 import { useRouter } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import Zoomable from "../components/Zoomable";
+import { useVisitanteStore } from "../store/useVisitanteStore";
 
 export default function IndexScreen() {
   const router = useRouter();
+  const aliasGuardado = useVisitanteStore((s) => s.alias);
 
   return (
     <Zoomable>
@@ -33,7 +35,26 @@ export default function IndexScreen() {
         </View>
 
         <View className="gap-4 mb-8 w-full">
-          
+
+          {aliasGuardado && (
+            <Pressable
+              onPress={() => router.push("/(visitante)/caminos")}
+              className="flex-row min-h-[64px] items-center gap-4 rounded-3xl bg-emerald-600 px-5 py-4 shadow-sm active:opacity-80"
+            >
+              <View className="h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20">
+                <FontAwesome6 name="play" size={20} color="white" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-lg font-black text-white">
+                  Seguir como {aliasGuardado}
+                </Text>
+                <Text className="text-sm font-semibold text-emerald-100 mt-0.5">
+                  Tu sesión quedó guardada
+                </Text>
+              </View>
+            </Pressable>
+          )}
+
           <Pressable 
             onPress={() => router.push("/visitante-login")} 
             className="flex-row min-h-[76px] items-center gap-4 rounded-3xl bg-white px-5 py-4 shadow-sm border border-slate-200 active:opacity-80"

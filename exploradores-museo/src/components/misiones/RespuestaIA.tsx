@@ -4,6 +4,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVisitanteStore } from '../../store/useVisitanteStore';
 import { API_URL } from '../../config/api';
+import { visitanteFetch } from '../../utils/visitanteApi';
 import type { ResultadoMision } from '../../types/mision';
 
 interface Mensaje {
@@ -14,7 +15,7 @@ interface Mensaje {
 
 export default function RespuestaIA({ mision, onEvaluar, usoPista = false }: { mision: any, onEvaluar: (resultado: ResultadoMision) => void, usoPista?: boolean }) {
     
-    const { alias, id: visitanteId } = useVisitanteStore();
+    const { alias } = useVisitanteStore();
     const insets = useSafeAreaInsets();
     
     const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -23,6 +24,10 @@ export default function RespuestaIA({ mision, onEvaluar, usoPista = false }: { m
     const [input, setInput] = useState('');
     const [evaluando, setEvaluando] = useState(false);
     const [evaluado, setEvaluado] = useState(false);
+    // Tras una evaluación mejorable (parcial/incorrecta con intentos restantes)
+    // la devolución queda visible y la persona decide mejorarla o quedarse
+    const [puedeMejorar, setPuedeMejorar] = useState(false);
+    const [ultimoResultado, setUltimoResultado] = useState<ResultadoMision | null>(null);
     // Teclado abierto: con él arriba, el padding del KeyboardAvoidingView ya
     // cubre la barra de navegación del sistema, así que el inset extra acá
     // se sumaba doble y quedaba una franja blanca grande bajo el input.
@@ -44,7 +49,7 @@ export default function RespuestaIA({ mision, onEvaluar, usoPista = false }: { m
         setMensajes([{
             id: '1',
             emisor: 'ai',
-            texto: `¡Hola ${alias}! Soy el Curador IA del museo. ${mision.descripcion}`
+            texto: `¡Hola ${alias}! Soy el Curador IA del museo. ${mision.descripcion}\n\nTenés 2 intentos: si tu respuesta queda incompleta, vas a poder mejorarla con mi devolución a la vista.`
         }]);
     }, [mision, alias]);
 
@@ -63,22 +68,25 @@ export default function RespuestaIA({ mision, onEvaluar, usoPista = false }: { m
         setEvaluando(true);
 
         try {
-            const response = await fetch(`${API_URL}/ia/evaluar`, {
+            const response = await visitanteFetch(`${API_URL}/ia/evaluar`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    visitanteId: visitanteId, 
                     misionId: mision.id,
                     respuesta: textoUsuario,
                     usoPista
                 })
             });
 
-            const data = await response.json();
+            const data = await response.json().catch(() => null);
 
-            if (response.ok) {
-                const factorPista = data.usoPista ? 0.7 : 1;
-                const puntos = Math.round(((mision.puntos ?? 0) * (data.puntaje ?? 0)) / 100 * factorPista);
+            if (response.ok && data) {
+                const puntos = data.puntos ?? Math.round(((mision.puntos ?? 0) * (data.puntaje ?? 0)) / 100 * (data.usoPista ? 0.7 : 1));
+                const resultado: ResultadoMision = {
+                    estado: data.estado ?? (data.puntaje >= 100 ? 'CORRECTO' : data.puntaje > 0 ? 'PARCIAL' : 'INCORRECTO'),
+                    puntos,
+                    feedback: data.feedback,
+                };
 
                 setMensajes(prev => [...prev, {
                     id: (Date.now() + 1).toString(),
@@ -86,20 +94,22 @@ export default function RespuestaIA({ mision, onEvaluar, usoPista = false }: { m
                     texto: data.feedback || (data.correcto ? '¡Excelente deducción!' : 'Mmm, no es exactamente lo que buscaba.')
                 }]);
 
-                setEvaluado(true);
-
-                setTimeout(() => {
-                    onEvaluar({
-                        estado: data.puntaje >= 100 ? 'CORRECTO' : data.puntaje > 0 ? 'PARCIAL' : 'INCORRECTO',
-                        puntos,
-                        feedback: data.feedback,
-                    });
-                }, 2200);
+                const esUltimoIntento = (data.intentoNumero ?? 1) >= 2;
+                if (resultado.estado === 'CORRECTO' || esUltimoIntento) {
+                    setEvaluado(true);
+                    setTimeout(() => onEvaluar(resultado), 1500);
+                } else {
+                    // Devolución visible: la persona decide mejorar o quedarse con estos puntos
+                    setUltimoResultado(resultado);
+                    setPuedeMejorar(true);
+                }
             } else {
                 setMensajes(prev => [...prev, {
                     id: (Date.now() + 1).toString(),
                     emisor: 'ai',
-                    texto: data.error || 'Hubo un problema de conexión con el museo. ¿Podés repetirlo?'
+                    texto: response.status === 429
+                        ? 'Estoy descansando un momento (límite de consultas). Probá de nuevo en un minuto.'
+                        : data?.error || 'No pudimos verificar tu respuesta. Revisá la conexión e intentá de nuevo.'
                 }]);
             }
         } catch (error) {
@@ -107,7 +117,7 @@ export default function RespuestaIA({ mision, onEvaluar, usoPista = false }: { m
             setMensajes(prev => [...prev, {
                 id: (Date.now() + 1).toString(),
                 emisor: 'ai',
-                texto: 'Se me cruzaron los cables. Intentá de nuevo.'
+                texto: 'No pudimos verificar tu respuesta. Revisá la conexión e intentá de nuevo.'
             }]);
         } finally {
             setEvaluando(false);
@@ -128,7 +138,7 @@ export default function RespuestaIA({ mision, onEvaluar, usoPista = false }: { m
                 <View className="items-center mb-6">
                     <View className="bg-slate-200 px-4 py-1.5 rounded-full">
                         <Text className="text-xs font-bold text-slate-500 uppercase tracking-widest">
-                            Reto de Análisis
+                            Charla con el Curador
                         </Text>
                     </View>
                 </View>
@@ -157,6 +167,23 @@ export default function RespuestaIA({ mision, onEvaluar, usoPista = false }: { m
                         </View>
                     </View>
                 ))}
+
+                {puedeMejorar && ultimoResultado && !evaluando && (
+                    <View className="flex-row gap-3 mb-4 px-1">
+                        <Pressable
+                            onPress={() => setPuedeMejorar(false)}
+                            className="flex-1 h-12 bg-slate-800 rounded-2xl items-center justify-center active:bg-slate-700"
+                        >
+                            <Text className="text-white font-bold">Mejorar mi respuesta</Text>
+                        </Pressable>
+                        <Pressable
+                            onPress={() => { setPuedeMejorar(false); setEvaluado(true); onEvaluar(ultimoResultado); }}
+                            className="flex-1 h-12 bg-white border border-slate-300 rounded-2xl items-center justify-center active:bg-slate-50"
+                        >
+                            <Text className="text-slate-700 font-bold">Quedarme con {ultimoResultado.puntos} pts</Text>
+                        </Pressable>
+                    </View>
+                )}
 
                 {evaluando && (
                     <View className="flex-row justify-start mb-4">

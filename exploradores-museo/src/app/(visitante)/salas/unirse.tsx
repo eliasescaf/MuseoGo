@@ -5,6 +5,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useCallback } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { API_URL } from '../../../config/api';
+import { visitanteFetch } from '../../../utils/visitanteApi';
 import { useVisitanteStore } from '../../../store/useVisitanteStore';
 import Zoomable from '../../../components/Zoomable';
 
@@ -33,7 +34,7 @@ export default function UnirseSalaScreen() {
         if (uniendose) return;
         setUniendose(true);
         try {
-            const respuesta = await fetch(`${API_URL}/salas/unirse`, {
+            const respuesta = await visitanteFetch(`${API_URL}/salas/unirse`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ codigo: pin, visitanteId })

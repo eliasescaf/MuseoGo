@@ -1,11 +1,12 @@
 import { useCallback, useRef, useState } from 'react';
-import { View, Text, ScrollView, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, Pressable, ActivityIndicator, Image } from 'react-native';
 import { useRouter, useFocusEffect } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { API_URL } from '../../../config/api';
 import { useVisitanteStore } from '../../../store/useVisitanteStore';
 import Zoomable from '../../../components/Zoomable';
+import { visitanteFetch } from '../../../utils/visitanteApi';
 
 export default function CaminosVisitanteScreen() {
     const router = useRouter();
@@ -27,6 +28,9 @@ export default function CaminosVisitanteScreen() {
                     const response = await fetch(`${API_URL}/caminos${query}`);
                     const data = await response.json();
                     const caminosActivos = data.filter((c: any) => c.activo);
+                    // Primero lo que se puede jugar, después los completados y al final los bloqueados
+                    const prioridad = (c: any) => c.bloqueado ? 2 : c.completado ? 1 : 0;
+                    caminosActivos.sort((a: any, b: any) => prioridad(a) - prioridad(b));
                     setCaminos(caminosActivos);
                 } catch (error) {
                     console.error('Error fetching caminos:', error);
@@ -44,7 +48,7 @@ export default function CaminosVisitanteScreen() {
 
             // Re-entrada: si el visitante tiene una sala activa, se lo avisa
             if (visitanteId) {
-                fetch(`${API_URL}/salas/activa/${visitanteId}`)
+                visitanteFetch(`${API_URL}/salas/activa/${visitanteId}`)
                     .then(r => r.json())
                     .then((sala) => setSalaActiva(sala?.id ?? null))
                     .catch(() => setSalaActiva(null));
@@ -138,6 +142,13 @@ export default function CaminosVisitanteScreen() {
                                         bloqueado ? 'opacity-60' : 'active:scale-95'
                                     }`}
                                 >
+                                    {camino.imagenUrl && (
+                                        <Image
+                                            source={{ uri: camino.imagenUrl }}
+                                            className="w-full h-36 rounded-2xl mb-4"
+                                            resizeMode="cover"
+                                        />
+                                    )}
                                     <View className="flex-row items-start justify-between mb-4">
                                         <View className="flex-1 pr-4">
                                             <Text className="text-xl font-bold text-slate-800 mb-1">
@@ -166,8 +177,14 @@ export default function CaminosVisitanteScreen() {
                                         </View>
                                     </View>
 
-                                    {/* Badges: misiones, dificultad y duración */}
+                                    {/* Badges: estado, misiones, dificultad y duración */}
                                     <View className="flex-row items-center gap-3 flex-wrap">
+                                        {camino.completado && (
+                                            <View className="flex-row items-center bg-emerald-100 px-3 py-1.5 rounded-xl">
+                                                <Ionicons name="checkmark-circle" size={14} color="#047857" />
+                                                <Text className="text-xs font-bold text-emerald-700 ml-1">Completado</Text>
+                                            </View>
+                                        )}
                                         <View className="flex-row items-center bg-slate-100 px-3 py-1.5 rounded-xl">
                                             <MaterialCommunityIcons name="flag-variant-outline" size={14} color="#64748b" />
                                             <Text className="text-xs font-bold text-slate-600 ml-1">

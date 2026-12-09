@@ -53,15 +53,19 @@ export default function IngresoAdminScreen() {
                     topOffset: 50,
                 });
                 router.replace("/admin/caminos");
-            } else {
-                const errorData = await respuesta.json();
+            } else if (respuesta.status === 401) {
+                const errorData = await respuesta.json().catch(() => null);
                 console.log("El backend respondió:", respuesta.status, errorData);
-                Alert.alert("Error", "Credenciales incorrectas. Intentá nuevamente.");
+                Alert.alert("Credenciales incorrectas", "Revisá el usuario y la contraseña e intentá de nuevo.");
+            } else {
+                const errorData = await respuesta.json().catch(() => null);
+                console.log("El backend respondió:", respuesta.status, errorData);
+                Alert.alert("El servidor no responde", "Probá de nuevo en unos minutos.");
             }
         }
         catch (error) {
             console.error("Error de Fetch en React Native:", error);
-            Alert.alert("Error", "No se pudo conectar con el servidor");
+            Alert.alert("Sin conexión", "No pudimos conectarnos con el servidor. Revisá tu conexión y probá de nuevo.");
         } finally {
             setCargando(false);
         }

@@ -44,16 +44,23 @@ export const getCaminos = async (req: Request, res: Response) => {
 
 export const createCamino = async (req: Request, res: Response) => {
     try{
-        const {nombre, descripcion, duracion, activo, misiones, caminoRequeridoId} = req.body;
-        if (!nombre || !descripcion) {
+        const {nombre, descripcion, duracion, imagenUrl, dificultad, misiones, caminoRequeridoId} = req.body;
+        if (!nombre?.trim() || !descripcion?.trim()) {
             return res.status(400).json({ message: "El nombre y la descripción son obligatorios" });
+        }
+        const duracionNumerica = Number(duracion);
+        if (!Number.isInteger(duracionNumerica) || duracionNumerica <= 0) {
+            return res.status(400).json({ message: "La duración tiene que ser un entero mayor que 0" });
         }
         const nuevoCamino = await prisma.camino.create({
             data: {
-                nombre,
-                descripcion,
-                duracion: duracion ? Number(duracion) : 0,
-                activo: activo !== undefined ? activo : true,
+                nombre: nombre.trim(),
+                descripcion: descripcion.trim(),
+                duracion: duracionNumerica,
+                imagenUrl: imagenUrl?.trim() || null,
+                dificultad: dificultad?.trim() || null,
+                // Se crea siempre inactivo: el admin lo activa cuando tenga misiones
+                activo: false,
                 caminoRequeridoId: caminoRequeridoId ? Number(caminoRequeridoId) : null,
                 
                 misiones: {
@@ -188,11 +195,33 @@ export const duplicarCamino = async (req: Request, res: Response) => {
 export const updateCamino = async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const { nombre, descripcion, duracion, activo, misiones, caminoRequeridoId } = req.body;
+        const { nombre, descripcion, duracion, activo, imagenUrl, dificultad, misiones, caminoRequeridoId } = req.body;
         const idNumerico = Number(id);
 
         if (isNaN(idNumerico)) {
             return res.status(400).json({ error: "El ID proporcionado no es válido" });
+        }
+        if (nombre !== undefined && !nombre?.trim()) {
+            return res.status(400).json({ error: "El nombre no puede estar vacío" });
+        }
+        if (descripcion !== undefined && !descripcion?.trim()) {
+            return res.status(400).json({ error: "La descripción no puede estar vacía" });
+        }
+        let duracionNumerica: number | undefined;
+        if (duracion !== undefined && duracion !== null && duracion !== '') {
+            duracionNumerica = Number(duracion);
+            if (!Number.isInteger(duracionNumerica) || duracionNumerica <= 0) {
+                return res.status(400).json({ error: "La duración tiene que ser un entero mayor que 0" });
+            }
+        }
+        // Un camino sin misiones no puede quedar visible para los visitantes
+        if (activo === true) {
+            const cantidadMisiones = Array.isArray(misiones)
+                ? misiones.length
+                : await prisma.caminoMision.count({ where: { caminoId: idNumerico } });
+            if (cantidadMisiones === 0) {
+                return res.status(400).json({ error: "Un camino sin misiones no puede activarse. Agregale al menos una misión." });
+            }
         }
 
         if (caminoRequeridoId && Number(caminoRequeridoId) === idNumerico) {
@@ -220,9 +249,11 @@ export const updateCamino = async (req: Request, res: Response) => {
         const caminoActualizado = await prisma.camino.update({
             where: { id: idNumerico },
             data: {
-                nombre,
-                descripcion,
-                duracion: duracion ? Number(duracion) : 0,
+                nombre: nombre?.trim(),
+                descripcion: descripcion?.trim(),
+                duracion: duracionNumerica,
+                imagenUrl: imagenUrl !== undefined ? (imagenUrl?.trim() || null) : undefined,
+                dificultad: dificultad !== undefined ? (dificultad?.trim() || null) : undefined,
                 activo: activo !== undefined ? activo : true,
                 caminoRequeridoId: caminoRequeridoId ? Number(caminoRequeridoId) : null,
                 
@@ -246,6 +277,14 @@ export const updateCamino = async (req: Request, res: Response) => {
 export const deleteCamino = async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
+        // Con caminos completados por visitantes no se borra: se desactiva
+        const completados = await prisma.caminoCompletado.count({ where: { caminoId: Number(id) } });
+        if (completados > 0) {
+            return res.status(409).json({
+                error: `Este camino ya fue completado por ${completados} visitante(s). Desactivalo en vez de eliminarlo.`,
+                completados
+            });
+        }
         await prisma.camino.delete({
             where: { id: Number(id) }
         });

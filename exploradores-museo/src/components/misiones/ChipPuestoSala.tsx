@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { API_URL } from '../../config/api';
+import { visitanteFetch } from '../../utils/visitanteApi';
 import { useVisitanteStore } from '../../store/useVisitanteStore';
 
 type DatosPuesto = {
@@ -21,10 +22,10 @@ export default function ChipPuestoSala() {
     const cargar = async () => {
         if (!visitanteId) { setPuesto(null); return; }
         try {
-            const salaResponse = await fetch(`${API_URL}/salas/activa/${visitanteId}`);
+            const salaResponse = await visitanteFetch(`${API_URL}/salas/activa/${visitanteId}`);
             const salaActiva = await salaResponse.json();
             if (!salaActiva?.id) { setPuesto(null); return; }
-            const detalle = await fetch(`${API_URL}/salas/${salaActiva.id}`).then(r => r.json());
+            const detalle = await visitanteFetch(`${API_URL}/salas/${salaActiva.id}`).then(r => r.json());
             if ((detalle.estado ?? salaActiva.estado) === 'ESPERANDO') { setPuesto(null); return; }
             const filas = [...(detalle.participantes ?? [])].sort((a: any, b: any) => b.puntos - a.puntos);
             setPuesto({

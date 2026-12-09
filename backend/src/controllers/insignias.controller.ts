@@ -50,7 +50,7 @@ export const createInsignia = async (req: Request, res: Response) => {
     try {
         const {nombre, descripcion, tipo, activo} = req.body;
 
-        if (!nombre || !descripcion) {
+        if (!nombre?.trim() || !descripcion?.trim()) {
             return res.status(400).json({error: "El nombre y la descripción son obligatorios"});
         }
         if (!TIPOS_INSIGNIA.includes(tipo)) {
@@ -59,8 +59,8 @@ export const createInsignia = async (req: Request, res: Response) => {
 
         const insignia = await prisma.insignia.create({
             data: {
-                nombre,
-                descripcion,
+                nombre: nombre.trim(),
+                descripcion: descripcion.trim(),
                 tipo,
                 activo: activo !== undefined ? activo : true
             }
