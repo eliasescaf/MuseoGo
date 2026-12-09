@@ -1,9 +1,37 @@
 import {Request, Response} from 'express';
 import {prisma} from '../prisma';
 
+// Select público de misión: deliberadamente NO incluye `respuestaCorrecta`
+// (es la respuesta de la trivia / respuesta modelo de la IA y no debe viajar al visitante).
+// Ese campo solo se expone en getMisionAdminById (ruta protegida con requireAdmin).
+const misionPublicSelect = {
+    id: true,
+    titulo: true,
+    descripcion: true,
+    tipo: true,
+    activo: true,
+    puntos: true,
+    opciones: true,
+    pista: true,
+    objetoId: true,
+    objeto: {
+        select: {
+            id: true,
+            nombre: true,
+            descripcion: true,
+            datosHistoricos: true,
+            codigoQr: true,
+            imagenUrl: true,
+            activo: true,
+            createdAt: true,
+            updatedAt: true
+        }
+    }
+} as const;
+
 export const getMisiones = async(req: Request, res: Response) => {
     try{
-        const misiones = await prisma.mision.findMany({include: {objeto: true}});
+        const misiones = await prisma.mision.findMany({select: misionPublicSelect});
         res.json(misiones);
     }
     catch(error){
@@ -57,15 +85,39 @@ export const getMisionById = async(req: Request, res: Response) => {
             where: {
                 id: Number(id)
             },
-            include: {
-                objeto: true
-            }
+            select: misionPublicSelect
         })
 
         if(!mision){
             return(
                 res.status(404).json({error: "Mision no encontrada"})
             );
+        }
+
+        res.json(mision);
+    }
+    catch(error){
+        console.error(error);
+        res.status(500).json({message: "Error al obtener la misión"})
+    }
+}
+
+// Lectura completa para el panel de administración (incluye respuestaCorrecta).
+// Solo se monta detrás de requireAdmin.
+export const getMisionAdminById = async(req: Request, res: Response) => {
+    try{
+        const {id} = req.params;
+        const mision = await prisma.mision.findUnique({
+            where: {
+                id: Number(id)
+            },
+            include: {
+                objeto: true
+            }
+        })
+
+        if(!mision){
+            return res.status(404).json({error: "Mision no encontrada"});
         }
 
         res.json(mision);

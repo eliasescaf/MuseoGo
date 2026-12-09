@@ -2,9 +2,15 @@ import { Stack, Slot } from "expo-router";
 import Toast from "react-native-toast-message";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import {View} from "react-native";
+import { useEffect } from "react";
 import "../global.css";
+import { useAdminStore } from "../store/useAdminStore";
 
 export default function RootLayout() {
+  // Recupera el JWT del admin guardado en SecureStore (persistencia entre reinicios)
+  useEffect(() => {
+    void useAdminStore.getState().hidratarToken();
+  }, []);
   return (
     // <Stack screenOptions={{ headerShown: false }}>
     //   <Stack.Screen name="index" />

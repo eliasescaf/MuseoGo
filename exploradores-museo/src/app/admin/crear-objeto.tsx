@@ -11,6 +11,7 @@ import { Input } from "../../components/ui/input";
 
 
 import { API_URL } from "../../config/api";
+import { adminFetch } from "../../utils/adminApi";
 import Zoomable from "../../components/Zoomable";
 import { createClient } from "@supabase/supabase-js";
 
@@ -151,7 +152,7 @@ export default function CrearObjetoScreen() {
         urlFinalFoto = publicUrlData.publicUrl;
       }
 
-      const respuesta = await fetch(`${API_URL}/objetos`, {
+      const respuesta = await adminFetch(`${API_URL}/objetos`, {
         method: 'POST',
         headers:{
           'Content-Type': 'application/json',

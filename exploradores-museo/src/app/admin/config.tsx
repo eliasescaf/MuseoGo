@@ -2,6 +2,7 @@ import { Text, View, Pressable, LogBox, Alert, ActivityIndicator } from "react-n
 import { useState, useCallback } from "react";
 import { useFocusEffect } from "expo-router";
 import { API_URL } from "../../config/api";
+import { adminFetch } from "../../utils/adminApi";
 import Zoomable from "../../components/Zoomable";
 
 LogBox.ignoreLogs([
@@ -27,7 +28,7 @@ export default function Screen() {
     setMultijugador(nuevoValor);
     setGuardando(true);
     try {
-      const respuesta = await fetch(`${API_URL}/config`, {
+      const respuesta = await adminFetch(`${API_URL}/config`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ clave: 'MULTIJUGADOR', valor: nuevoValor ? 'ON' : 'OFF' })

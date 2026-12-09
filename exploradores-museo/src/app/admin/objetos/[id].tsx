@@ -7,6 +7,7 @@ import QRCode from "react-native-qrcode-svg";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import {API_URL} from "../../../config/api";
+import { adminFetch } from "../../../utils/adminApi";
 import Zoomable from "../../../components/Zoomable";
 import { createClient } from "@supabase/supabase-js";
 import * as Sharing from 'expo-sharing';
@@ -208,7 +209,7 @@ export default function DetalleObjetosScreen(){
           }
         }
 
-        const resultado = await fetch(`${API_URL}/objetos/${id}`, {
+        const resultado = await adminFetch(`${API_URL}/objetos/${id}`, {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json'
@@ -267,7 +268,7 @@ export default function DetalleObjetosScreen(){
                         }
                     }
                   }
-                  const respuesta = await fetch(`${API_URL}/objetos/${id}`, {
+                  const respuesta = await adminFetch(`${API_URL}/objetos/${id}`, {
                     method: 'DELETE'
                   });
 

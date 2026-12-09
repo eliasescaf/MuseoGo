@@ -1,6 +1,7 @@
 import {Request, Response} from 'express';
 import {prisma} from '../prisma'
 import bcrypt from 'bcrypt';
+import {signAdminToken} from '../utils/auth';
 
 export const loginAdmin = async (req: Request, res: Response) => {
     try{
@@ -27,10 +28,13 @@ export const loginAdmin = async (req: Request, res: Response) => {
             return res.status(401).json({error: "Credenciales incorrectas"});
         }
 
+        const token = signAdminToken(admin);
+
         res.status(200).json({
             id: admin.id,
-            nonbre: admin.nombre,
-            email: admin.email
+            nombre: admin.nombre,
+            email: admin.email,
+            token
         });
 
 

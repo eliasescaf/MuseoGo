@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import { API_URL } from '../../config/api';
+import { adminFetch } from '../../utils/adminApi';
 import { View, Text, ScrollView, Pressable, TextInput, Alert, Modal, ActivityIndicator, FlatList, BackHandler } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -119,7 +120,7 @@ export default function CrearMisionScreen() {
       }
 
       try {
-        const respuesta = await fetch(`${API_URL}/misiones`, {
+        const respuesta = await adminFetch(`${API_URL}/misiones`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json'},
           body: JSON.stringify(payload),

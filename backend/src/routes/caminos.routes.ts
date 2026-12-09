@@ -1,14 +1,15 @@
 import {Router} from "express";
 import type { Router as ExpressRouter } from "express";
 import {getCaminos, createCamino, updateCamino, deleteCamino, getCaminoById, duplicarCamino} from "../controllers/caminos.controller";
+import {requireAdmin} from "../middleware/requireAdmin";
 
 const router: ExpressRouter = Router();
 
 router.get('/', getCaminos);
-router.post('/', createCamino);
-router.post('/:id/duplicar', duplicarCamino);
-router.put('/:id', updateCamino);
-router.delete('/:id', deleteCamino);
+router.post('/', requireAdmin, createCamino);
+router.post('/:id/duplicar', requireAdmin, duplicarCamino);
+router.put('/:id', requireAdmin, updateCamino);
+router.delete('/:id', requireAdmin, deleteCamino);
 router.get('/:id', getCaminoById);
 
 export default router;

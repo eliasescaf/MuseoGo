@@ -19,6 +19,10 @@ if (!process.env.GROQ_API_KEY?.trim()) {
     console.warn("GROQ_API_KEY no configurada. El evaluador usará el modo de respaldo.");
 }
 
+if (!process.env.JWT_SECRET?.trim()) {
+    console.warn("JWT_SECRET no configurada. Definila en las variables de entorno (en producción el login va a fallar).");
+}
+
 
 app.use(cors());
 app.use(express.json());

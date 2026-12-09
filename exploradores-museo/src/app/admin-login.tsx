@@ -38,7 +38,12 @@ export default function IngresoAdminScreen() {
 
             if (respuesta.ok) {
                 const data = await respuesta.json();
-                login(data.id, data.nombre, data.email);
+                if (!data.token) {
+                    Alert.alert("Error", "El servidor no devolvió la sesión. Intentá de nuevo.");
+                    return;
+                }
+                // login() persiste el JWT en SecureStore (expo-secure-store)
+                await login(data.id, data.nombre, data.email, data.token);
                 Toast.show({
                     type: 'success',
                     text1: '¡Hola de nuevo!',

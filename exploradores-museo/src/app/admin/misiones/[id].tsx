@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, TextInput, View, Alert, ActivityIndicator,
 import { useState, useEffect, useRef } from "react";
 import { Button } from "../../../components/ui/button";
 import { API_URL } from "../../../config/api";
+import { adminFetch } from "../../../utils/adminApi";
 import Zoomable from "../../../components/Zoomable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -59,7 +60,8 @@ export default function DetalleMisionScreen(){
     useEffect(() => {
         const cargarMision = async () => {
             try {
-                const respuesta = await fetch(`${API_URL}/misiones/${id}`);
+                // Ruta protegida: incluye respuestaCorrecta solo para el panel (con JWT)
+                const respuesta = await adminFetch(`${API_URL}/misiones/${id}/admin`);
                 if (respuesta.ok) {
                     const mision = await respuesta.json();
                     
@@ -134,7 +136,7 @@ export default function DetalleMisionScreen(){
         }
 
         try {
-            const respuesta = await fetch(`${API_URL}/misiones/${id}`, {
+            const respuesta = await adminFetch(`${API_URL}/misiones/${id}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
@@ -163,7 +165,7 @@ export default function DetalleMisionScreen(){
                 onPress: async () => {
                     setProcesando(true);
                     try {
-                        const respuesta = await fetch(`${API_URL}/misiones/${id}`, {
+                        const respuesta = await adminFetch(`${API_URL}/misiones/${id}`, {
                             method: 'DELETE'
                         });
 

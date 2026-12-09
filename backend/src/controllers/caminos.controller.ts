@@ -83,14 +83,37 @@ export const getCaminoById = async (req: Request, res: Response) => {
                     select: { id: true, nombre: true }
                 },
                 misiones: {
-                    include: { 
+                    // Select explícito SIN respuestaCorrecta: este endpoint es público
+                    // (lo usa el visitante para jugar el camino) y no debe filtrar las respuestas.
+                    include: {
                         mision: {
-                            include: {
-                                objeto: true 
+                            select: {
+                                id: true,
+                                titulo: true,
+                                descripcion: true,
+                                tipo: true,
+                                activo: true,
+                                puntos: true,
+                                opciones: true,
+                                pista: true,
+                                objetoId: true,
+                                objeto: {
+                                    select: {
+                                        id: true,
+                                        nombre: true,
+                                        descripcion: true,
+                                        datosHistoricos: true,
+                                        codigoQr: true,
+                                        imagenUrl: true,
+                                        activo: true,
+                                        createdAt: true,
+                                        updatedAt: true
+                                    }
+                                }
                             }
                         }
                     },
-                    orderBy: { orden: 'asc' } 
+                    orderBy: { orden: 'asc' }
                 }
             }
         });

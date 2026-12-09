@@ -7,6 +7,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 
 import { API_URL } from "../../config/api";
+import { adminFetch } from "../../utils/adminApi";
 import Zoomable from "../../components/Zoomable";
 
 export default function CrearCaminoScreen() {
@@ -73,7 +74,7 @@ export default function CrearCaminoScreen() {
     setGuardando(true);
 
     try{
-      const respuesta = await fetch(`${API_URL}/caminos`, {
+      const respuesta = await adminFetch(`${API_URL}/caminos`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -7,6 +7,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 
 import { API_URL } from "../../config/api";
+import { adminFetch } from "../../utils/adminApi";
 import Zoomable from "../../components/Zoomable";
 
 const TIPOS = [
@@ -86,7 +87,7 @@ export default function InsigniasScreen() {
 
     setGuardando(true);
     try {
-      const respuesta = await fetch(editable ? `${API_URL}/insignias/${editable.id}` : `${API_URL}/insignias`, {
+      const respuesta = await adminFetch(editable ? `${API_URL}/insignias/${editable.id}` : `${API_URL}/insignias`, {
         method: editable ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ nombre, descripcion, tipo, activo })
@@ -119,7 +120,7 @@ export default function InsigniasScreen() {
           style: "destructive",
           onPress: async () => {
             try {
-              const respuesta = await fetch(`${API_URL}/insignias/${insignia.id}`, { method: 'DELETE' });
+              const respuesta = await adminFetch(`${API_URL}/insignias/${insignia.id}`, { method: 'DELETE' });
               if (respuesta.ok) {
                 setModalVisible(false);
                 cargarInsignias();

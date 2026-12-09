@@ -5,6 +5,7 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { API_URL } from "../../../config/api";
+import { adminFetch } from "../../../utils/adminApi";
 import Zoomable from "../../../components/Zoomable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -121,7 +122,7 @@ export default function DetalleCaminoScreen(){
 
             setProcesando(true);
 
-            const respuesta = await fetch(`${API_URL}/caminos/${id}`, {
+            const respuesta = await adminFetch(`${API_URL}/caminos/${id}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -162,7 +163,7 @@ export default function DetalleCaminoScreen(){
                     onPress: async () => {
                         setProcesando(true);
                         try {
-                            const respuesta = await fetch(`${API_URL}/caminos/${id}/duplicar`, { method: 'POST' });
+                            const respuesta = await adminFetch(`${API_URL}/caminos/${id}/duplicar`, { method: 'POST' });
                             if (respuesta.ok) {
                                 const copia = await respuesta.json();
                                 Alert.alert("Exito", `Se creó "${copia.nombre}". Está inactiva: ajustála y activála cuando quieras.`);
@@ -194,7 +195,7 @@ export default function DetalleCaminoScreen(){
             { text: "Eliminar", style: "destructive", onPress: async () => {
                 setProcesando(true);
                 try {
-                    const respuesta = await fetch(`${API_URL}/caminos/${id}`, { method: 'DELETE' });
+                    const respuesta = await adminFetch(`${API_URL}/caminos/${id}`, { method: 'DELETE' });
 
                     if (respuesta.ok) {
                         Alert.alert("Éxito", "El camino fue eliminado");

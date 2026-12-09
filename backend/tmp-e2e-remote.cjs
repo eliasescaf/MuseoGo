@@ -6,9 +6,14 @@ const prisma = new PrismaClient();
 
 const creados = { visitanteId: null, misionIds: [], caminoIds: [] };
 
+let tokenAdmin = null;
+
 const req = async (path, options = {}) => {
     const res = await fetch(`${API}${path}`, {
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+            'Content-Type': 'application/json',
+            ...(tokenAdmin ? { Authorization: `Bearer ${tokenAdmin}` } : {}),
+        },
         ...options,
     });
     const body = await res.json().catch(() => null);
@@ -45,6 +50,14 @@ const limpiar = async () => {
 };
 
 const run = async () => {
+    // Las rutas de escritura requieren JWT de admin: login con ADMIN_PASSWORD del .env
+    const login = await post('/admin/login', {
+        identificador: process.env.ADMIN_IDENTIFICADOR || 'admin',
+        password: process.env.ADMIN_PASSWORD,
+    });
+    tokenAdmin = login.token;
+    check(!!tokenAdmin, 'login admin devuelve JWT');
+
     const visitante = await post('/visitantes', { alias: `Sprint4-verif-${Date.now()}` });
     creados.visitanteId = visitante.id;
     console.log('Visitante temporal', visitante.id);
