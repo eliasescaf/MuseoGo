@@ -114,7 +114,10 @@ export default function RespuestaIA({ mision, onEvaluar, usoPista = false }: { m
                 }]);
 
                 const esUltimoIntento = (data.intentoNumero ?? 1) >= 2;
-                if (resultado.estado === 'CORRECTO' || esUltimoIntento) {
+                // Aunque el servidor la considere correcta (>= umbral), si falta
+                // algo (puntaje < 90) se ofrece mejorarla con la devolución a la vista
+                const esExcelente = (data.puntaje ?? 0) >= 90;
+                if (esExcelente || esUltimoIntento) {
                     setEvaluado(true);
                     setTimeout(() => onEvaluar(resultado), 1500);
                 } else {
