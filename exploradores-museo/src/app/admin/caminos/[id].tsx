@@ -8,6 +8,7 @@ import { API_URL } from "../../../config/api";
 import { adminFetch } from "../../../utils/adminApi";
 import Zoomable from "../../../components/Zoomable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import QRCode from "react-native-qrcode-svg";
 
 LogBox.ignoreLogs([
   'findNodeHandle is deprecated in StrictMode',
@@ -37,6 +38,7 @@ export default function DetalleCaminoScreen(){
     const [caminosDisponibles, setCaminosDisponibles] = useState<any[]>([]);
     const [caminoRequeridoId, setCaminoRequeridoId] = useState<number | null>(null);
     const [modalCaminoVisible, setModalCaminoVisible] = useState(false);
+    const [mostrarQRs, setMostrarQRs] = useState(false);
 
     const nombreCaminoRequerido = caminosDisponibles.find(c => c.id === caminoRequeridoId)?.nombre;
 
@@ -352,6 +354,17 @@ export default function DetalleCaminoScreen(){
                         <Text className="text-blue-600 font-bold ml-2">Seleccionar Misión</Text>
                     </Pressable>
 
+                    {/* Idea del informe: ver/imprimir en lote los QR de los objetos de este camino */}
+                    <Pressable
+                        onPress={() => setMostrarQRs(true)}
+                        disabled={!misionesSeleccionadas.some((m: any) => m.objeto?.codigoQr)}
+                        accessibilityLabel="Ver QRs para imprimir"
+                        className={`flex-row items-center justify-center bg-white py-3 rounded-xl border border-slate-200 mb-4 ${misionesSeleccionadas.some((m: any) => m.objeto?.codigoQr) ? 'active:bg-slate-50' : 'opacity-40'}`}
+                    >
+                        <MaterialCommunityIcons name="qrcode-scan" size={16} color="#334155" />
+                        <Text className="text-slate-700 font-bold ml-2">Ver QRs para imprimir</Text>
+                    </Pressable>
+
                     <View className="gap-2">
                         {misionesSeleccionadas.map((mision, index) => {
                             // Evaluamos si debe mostrarse gris/inactiva
@@ -534,6 +547,36 @@ export default function DetalleCaminoScreen(){
                                     )}
                                 </Pressable>
                             )}
+                        />
+                    </View>
+                </View>
+            </Modal>
+
+            {/* QRs imprimibles en lote: un código grande por objeto, listo para capturar/imprimir */}
+            <Modal animationType="slide" transparent={true} visible={mostrarQRs} onRequestClose={() => setMostrarQRs(false)}>
+                <View className="flex-1 justify-end bg-slate-900/50">
+                    <View className="bg-white rounded-t-3xl h-5/6 p-6" style={{ paddingBottom: insets.bottom }}>
+                        <View className="flex-row items-center justify-between mb-4">
+                            <View>
+                                <Text className="text-xl font-bold text-slate-800">QRs de «{nombre}»</Text>
+                                <Text className="text-sm text-slate-500">Imprimí o capturá cada código junto a su pieza</Text>
+                            </View>
+                            <Pressable onPress={() => setMostrarQRs(false)} accessibilityLabel="Cerrar" className="p-2 active:bg-slate-100 rounded-full">
+                                <Ionicons name="close" size={24} color="#334155" />
+                            </Pressable>
+                        </View>
+                        <FlatList
+                            data={misionesSeleccionadas.filter((m: any) => m.objeto?.codigoQr)}
+                            keyExtractor={(item: any) => String(item.id)}
+                            showsVerticalScrollIndicator={false}
+                            renderItem={({ item }) => (
+                                <View className="items-center border border-slate-200 rounded-3xl p-5 mb-4 bg-white">
+                                    <Text className="text-base font-bold text-slate-800 mb-1">{item.objeto.nombre}</Text>
+                                    <Text className="text-xs text-slate-400 mb-3">{item.objeto.codigoQr}</Text>
+                                    <QRCode value={item.objeto.codigoQr} size={190} />
+                                </View>
+                            )}
+                            ListEmptyComponent={<Text className="text-center text-slate-400 mt-8">Ninguna misión seleccionada tiene un objeto con QR.</Text>}
                         />
                     </View>
                 </View>

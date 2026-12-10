@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { API_URL } from '../../../config/api';
+import * as Speech from 'expo-speech';
 
 import RespuestaIA from '../../../components/misiones/RespuestaIA';
 import TriviaOpciones from '../../../components/misiones/TriviaOpciones';
@@ -27,6 +28,22 @@ export default function MisionActivaScreen() {
     const [feedbackIA, setFeedbackIA] = useState<string | null>(null);
     const [pistaUsada, setPistaUsada] = useState(false);
     const [mostrarPista, setMostrarPista] = useState(false);
+
+    // Detener la voz al cambiar de misión o salir de la pantalla
+    useEffect(() => {
+        return () => { Speech.stop(); };
+    }, [id]);
+
+    const escucharConsigna = () => {
+        Speech.stop();
+        Speech.speak(`${mision.titulo}. ${mision.descripcion ?? ''}`, { language: 'es-AR', rate: 1.0 });
+    };
+
+    const escucharDevolucion = () => {
+        if (!feedbackIA) return;
+        Speech.stop();
+        Speech.speak(feedbackIA, { language: 'es-AR', rate: 1.0 });
+    };
 
     useEffect(() => {
         const fetchDatos = async () => {
@@ -207,6 +224,10 @@ export default function MisionActivaScreen() {
                                     {textoProgreso && <Text className="text-xs font-bold text-blue-600 uppercase tracking-widest mb-1">{textoProgreso}</Text>}
                                     <Text className="text-2xl font-black text-slate-800 mb-2">{mision.titulo}</Text>
                                     <Text className="text-base text-slate-600 leading-relaxed">{mision.descripcion}</Text>
+                                    <Pressable onPress={escucharConsigna} accessibilityLabel="Escuchar consigna" className="flex-row items-center mt-3 active:opacity-70">
+                                        <Ionicons name="volume-high-outline" size={18} color="#1d4ed8" />
+                                        <Text className="text-blue-700 font-bold text-sm ml-1.5">Escuchar consigna</Text>
+                                    </Pressable>
                                 </View>
 
                                 {panelPista}
@@ -223,6 +244,10 @@ export default function MisionActivaScreen() {
                                     {textoProgreso && <Text className="text-xs font-bold text-blue-600 uppercase tracking-widest mb-1">{textoProgreso}</Text>}
                                     <Text className="text-2xl font-black text-slate-800 mb-2">{mision.titulo}</Text>
                                     <Text className="text-base text-slate-600 leading-relaxed">{mision.descripcion}</Text>
+                                    <Pressable onPress={escucharConsigna} accessibilityLabel="Escuchar consigna" className="flex-row items-center mt-3 active:opacity-70">
+                                        <Ionicons name="volume-high-outline" size={18} color="#1d4ed8" />
+                                        <Text className="text-blue-700 font-bold text-sm ml-1.5">Escuchar consigna</Text>
+                                    </Pressable>
                                 </View>
 
                                 {panelPista}
@@ -252,6 +277,13 @@ export default function MisionActivaScreen() {
                                     ? `Ganaste ${puntosGanados} de ${mision.puntos} puntos.`
                                     : `Obtuviste ${puntosGanados} de ${mision.puntos} puntos.`}
                             </Text>
+
+                            {feedbackIA && (
+                                <Pressable onPress={escucharDevolucion} accessibilityLabel="Escuchar devolución" className="flex-row items-center bg-blue-50 border border-blue-100 rounded-full px-4 py-2 mb-4 active:opacity-70">
+                                    <Ionicons name="volume-high-outline" size={16} color="#1d4ed8" />
+                                    <Text className="text-blue-700 font-bold text-sm ml-1.5">Escuchar devolución</Text>
+                                </Pressable>
+                            )}
 
                             {pistaUsada && (
                                 <View className="flex-row items-center bg-sky-50 border border-sky-200 rounded-full px-3 py-1 mb-4">

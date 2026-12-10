@@ -13,12 +13,17 @@ LogBox.ignoreLogs([
 export default function Screen() {
   const [multijugador, setMultijugador] = useState<boolean | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [estadisticas, setEstadisticas] = useState<any>(null);
 
   useFocusEffect(useCallback(() => {
     fetch(`${API_URL}/config/MULTIJUGADOR`)
       .then(r => r.json())
       .then(data => setMultijugador(data.valor === 'ON'))
       .catch(() => setMultijugador(false));
+    adminFetch(`${API_URL}/admin/estadisticas`)
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (data) setEstadisticas(data); })
+      .catch(() => { /* las estadísticas son opcionales */ });
     return () => {};
   }, []));
 
@@ -100,6 +105,37 @@ export default function Screen() {
 
         </View>
       </View>
+
+      {/* Estadísticas del museo (idea del informe): qué falla más y qué se completa más */}
+      {estadisticas && (
+        <View className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 mt-4">
+          <Text className="text-base font-bold text-slate-800 mb-1">Estadísticas del museo</Text>
+          <Text className="text-sm text-slate-500 mb-4">
+            Puntaje promedio de las respuestas: {estadisticas.puntajePromedio ?? '—'}/100
+          </Text>
+
+          <Text className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">
+            Misiones con más fallos
+          </Text>
+          {estadisticas.misionesConMasFallos?.length ? estadisticas.misionesConMasFallos.map((m: any) => (
+            <View key={m.misionId} className="flex-row items-center justify-between py-1.5 border-b border-slate-100">
+              <Text className="flex-1 text-sm text-slate-700 pr-2" numberOfLines={1}>{m.titulo}</Text>
+              <Text className="text-sm font-bold text-amber-700">{m.porcentajeFallo}% fallos</Text>
+              <Text className="text-xs text-slate-400 ml-2">({m.intentosFallidos}/{m.intentosTotales})</Text>
+            </View>
+          )) : <Text className="text-sm text-slate-400">Todavía no hay respuestas registradas.</Text>}
+
+          <Text className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-4 mb-2">
+            Caminos más completados
+          </Text>
+          {estadisticas.caminosMasCompletados?.length ? estadisticas.caminosMasCompletados.map((c: any) => (
+            <View key={c.caminoId} className="flex-row items-center justify-between py-1.5 border-b border-slate-100">
+              <Text className="flex-1 text-sm text-slate-700 pr-2" numberOfLines={1}>{c.nombre}</Text>
+              <Text className="text-sm font-bold text-emerald-700">{c.completados} veces</Text>
+            </View>
+          )) : <Text className="text-sm text-slate-400">Todavía no se completó ningún camino.</Text>}
+        </View>
+      )}
 
     </View>
     </Zoomable>
