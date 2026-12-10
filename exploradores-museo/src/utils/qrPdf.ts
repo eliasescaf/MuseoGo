@@ -1,9 +1,10 @@
 import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
-import QRCode from 'qrcode';
+import qrcode from 'qrcode-generator';
 
-// Genera un PDF imprimible con un QR grande por objeto (nombre + código) y lo
-// abre en el menú de compartir/descargar del teléfono.
+// Abre el diálogo de impresión del sistema con un QR grande por objeto
+// (nombre + código), listo para imprimir o guardar como PDF desde el teléfono.
+// (printAsync, sin archivo intermedio: en Android/Expo Go el PDF de
+// printToFileAsync queda en una ruta que ni copyAsync ni Sharing pueden leer.)
 export interface ItemQR {
     nombre: string;
     codigoQr: string;
@@ -17,22 +18,18 @@ const escaparHtml = (texto: string): string =>
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
 
-export async function generarYCompartirPdfQRs(items: ItemQR[], tituloCamino: string): Promise<void> {
+export async function imprimirPdfQRs(items: ItemQR[], tituloCamino: string): Promise<void> {
     if (items.length === 0) {
         throw new Error('Este camino no tiene QRs para imprimir');
-    }
-    if (!(await Sharing.isAvailableAsync())) {
-        throw new Error('Compartir no está disponible en este dispositivo');
     }
 
     const bloques: string[] = [];
     for (const item of items) {
-        const svg = await QRCode.toString(item.codigoQr, {
-            type: 'svg',
-            margin: 1,
-            width: 420,
-            color: { dark: '#0F1F3D', light: '#ffffff' },
-        });
+        // qrcode-generator: JS puro, el mismo motor que usa react-native-qrcode-svg en la app
+        const qr = qrcode(0, 'M');
+        qr.addData(item.codigoQr);
+        qr.make();
+        const svg = qr.createSvgTag({ cellSize: 10, margin: 8, scalable: true });
         bloques.push(
             `<div class="qr"><h2>${escaparHtml(item.nombre)}</h2>` +
             (item.misionTitulo ? `<p class="mision">${escaparHtml(item.misionTitulo)}</p>` : '') +
@@ -50,10 +47,5 @@ export async function generarYCompartirPdfQRs(items: ItemQR[], tituloCamino: str
         .codigo{color:#94a3b8;font-size:12px;letter-spacing:2px;margin:12px 0 0}
     </style></head><body><h1>QRs — ${escaparHtml(tituloCamino)}</h1>${bloques.join('')}</body></html>`;
 
-    const { uri } = await Print.printToFileAsync({ html });
-    await Sharing.shareAsync(uri, {
-        mimeType: 'application/pdf',
-        dialogTitle: `QRs de ${tituloCamino}`,
-        UTI: 'com.adobe.pdf',
-    });
+    await Print.printAsync({ html });
 }

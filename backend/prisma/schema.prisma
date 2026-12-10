@@ -48,6 +48,7 @@ model Mision {
 
   caminos  CaminoMision[]
   intentos IntentoMision[]
+  pistasUsadas PistaUsada[]
 }
 
 model CaminoMision {
@@ -92,6 +93,7 @@ model Visitante {
   puntosTotales Int    @default(0)
 
   intentos          IntentoMision[]
+  pistasUsadas      PistaUsada[]
   caminosTerminados CaminoCompletado[]
   insigniasGanadas  InsigniaVisitante[]
   salasHost         Sala[]              @relation("SalasHost")
@@ -119,6 +121,20 @@ model IntentoMision {
 
   visitante Visitante @relation(fields: [visitanteId], references: [id], onDelete: Cascade)
   // Restrict: una misión con respuestas de visitantes no se borra (se desactiva)
+  mision    Mision    @relation(fields: [misionId], references: [id], onDelete: Restrict)
+
+  @@index([visitanteId, misionId])
+}
+
+// Uso de pista registrado por el servidor (S6): la evaluación no le cree
+// el usoPista al cuerpo del pedido, lo busca acá (ventana de la vuelta actual).
+model PistaUsada {
+  id          Int      @id @default(autoincrement())
+  visitanteId Int
+  misionId    Int
+  createdAt   DateTime @default(now())
+
+  visitante Visitante @relation(fields: [visitanteId], references: [id], onDelete: Cascade)
   mision    Mision    @relation(fields: [misionId], references: [id], onDelete: Restrict)
 
   @@index([visitanteId, misionId])

@@ -9,7 +9,7 @@ import { adminFetch } from "../../../utils/adminApi";
 import Zoomable from "../../../components/Zoomable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import QRCode from "react-native-qrcode-svg";
-import { generarYCompartirPdfQRs } from "../../../utils/qrPdf";
+import { imprimirPdfQRs } from "../../../utils/qrPdf";
 
 LogBox.ignoreLogs([
   'findNodeHandle is deprecated in StrictMode',
@@ -49,10 +49,10 @@ export default function DetalleCaminoScreen(){
         if (items.length === 0) return;
         setGenerandoPdf(true);
         try {
-            await generarYCompartirPdfQRs(items, nombre || 'Camino');
-        } catch (error) {
+            await imprimirPdfQRs(items, nombre || 'Camino');
+        } catch (error: any) {
             console.error(error);
-            Alert.alert('Error', 'No se pudo generar el PDF de QRs. Intentá de nuevo.');
+            Alert.alert('Error', `No se pudo generar el PDF de QRs: ${error?.message || 'error desconocido'}`);
         } finally {
             setGenerandoPdf(false);
         }

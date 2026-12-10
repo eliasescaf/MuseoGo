@@ -12,6 +12,7 @@ export default function IngresoAdminScreen() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
     const [cargando, setCargando] = useState(false);
+    const [esperandoMucho, setEsperandoMucho] = useState(false);
 
     const [credencial, setCredencial] = useState("");
     const [password, setPassword] = useState("");
@@ -24,6 +25,8 @@ export default function IngresoAdminScreen() {
         }
 
         setCargando(true);
+        setEsperandoMucho(false);
+        const timerEspera = setTimeout(() => setEsperandoMucho(true), 3000);
         try {
             const respuesta = await fetch(`${API_URL}/admin/login`, {
                 method: 'POST',
@@ -67,6 +70,7 @@ export default function IngresoAdminScreen() {
             console.error("Error de Fetch en React Native:", error);
             Alert.alert("Sin conexión", "No pudimos conectarnos con el servidor. Revisá tu conexión y probá de nuevo.");
         } finally {
+            clearTimeout(timerEspera);
             setCargando(false);
         }
     };
@@ -128,10 +132,15 @@ export default function IngresoAdminScreen() {
                         }`}
                     >
                         <Text className="text-white font-bold text-lg mr-2">
-                            {cargando ? 'Ingresando...' : 'Ingresar al Panel'}
+                            {cargando ? (esperandoMucho ? 'Despertando el museo…' : 'Ingresando...') : 'Ingresar al Panel'}
                         </Text>
                         {!cargando && <MaterialCommunityIcons name="arrow-right" size={20} color="white" />}
                     </Pressable>
+                    {cargando && esperandoMucho && (
+                        <Text className="text-xs text-slate-400 text-center mt-3">
+                            El servidor puede tardar unos segundos en despertar la primera vez.
+                        </Text>
+                    )}
                 </View>
 
             </View>

@@ -125,6 +125,17 @@ export default function RespuestaIA({ mision, onEvaluar, usoPista = false }: { m
                     setUltimoResultado(resultado);
                     setPuedeMejorar(true);
                 }
+            } else if (data?.intentosAgotados) {
+                // El servidor ya no acepta más intentos en esta misión: cerrar con
+                // lo último evaluado (o en cero) en vez de invitar a reenviar en loop
+                setMensajes(prev => [...prev, {
+                    id: (Date.now() + 1).toString(),
+                    emisor: 'ai',
+                    texto: 'Ya agotaste tus intentos en esta misión.'
+                }]);
+                setEvaluado(true);
+                const cierre = ultimoResultado ?? { estado: 'INCORRECTO' as const, puntos: 0, feedback: 'Ya agotaste tus intentos en esta misión.' };
+                setTimeout(() => onEvaluar(cierre), 1200);
             } else {
                 alFallar(response.status === 429
                     ? 'Estoy descansando un momento (límite de consultas). Tu respuesta quedó en el cuadro: reenviá en un minuto.'

@@ -24,11 +24,11 @@ export const evaluarRespuesta = async (req: Request, res: Response) => {
         }
         const visitanteNumerico = visitanteAutenticado.id;
 
-        const { misionId, respuesta, usoPista } = req.body ?? {};
+        const { misionId, respuesta } = req.body ?? {};
 
         const misionNumerica = Number(misionId);
         const textoRespuesta = typeof respuesta === "string" ? respuesta.trim() : "";
-        const usoPistaBool = usoPista === true;
+        // usoPista ya no se toma del cuerpo: se busca el registro del servidor (abajo)
 
         if (!Number.isInteger(misionNumerica) || misionNumerica <= 0) {
             return res.status(400).json({ error: "El misionId no es válido" });
@@ -77,13 +77,24 @@ export const evaluarRespuesta = async (req: Request, res: Response) => {
             },
         });
 
-        const esConIntentosLimitados = mision.tipo === "TRIVIA" || TIPOS_RESPUESTA_ABIERTA.has(mision.tipo);
-        if (esConIntentosLimitados && intentosPrevios >= MAX_INTENTOS) {
-            return res.status(400).json({
-                error: "Ya agotaste tus intentos en esta misión",
-                intentosAgotados: true,
-            });
-        }
+        // La pista cuenta solo si quedó registrada en el servidor para esta vuelta (S6)
+        const pistaRegistrada = await prisma.pistaUsada.findFirst({
+            where: {
+                visitanteId: visitanteNumerico,
+                misionId: misionNumerica,
+                ...(ultimoCorrecto ? { createdAt: { gt: ultimoCorrecto.createdAt } } : {}),
+            },
+            orderBy: { createdAt: 'desc' },
+            select: { id: true },
+        });
+        const usoPistaBool = pistaRegistrada !== null;
+
+        // Sin corte duro por intentos: rechazar acá bloqueaba la misión para siempre
+        // (la ventana solo se reinicia con un acierto, que nunca llegaba). El límite
+        // de 2 intentos lo aplica la UI (avanza al segundo); por API sigue evaluando
+        // y el abuso lo frena el rate-limit de la ruta. MAX_INTENTOS queda como
+        // referencia de la ventana para el puntaje de la trivia (ver evaluarTrivia).
+        void MAX_INTENTOS;
 
         let resultado: ResultadoIntento;
         let latenciaMs: number | null = null;

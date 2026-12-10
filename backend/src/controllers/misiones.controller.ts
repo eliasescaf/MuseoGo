@@ -135,6 +135,28 @@ export const getMisionAdminById = async(req: Request, res: Response) => {
     }
 }
 
+// Registra el uso de pista contra el token del visitante (S6):
+// la evaluación lo lee de acá, no del cuerpo del pedido de respuesta.
+export const registrarPistaUsada = async(req: Request, res: Response) => {
+    try{
+        const visitanteId = req.visitante!.id;
+        const misionId = Number(req.params.id);
+        if (!Number.isInteger(misionId) || misionId <= 0) {
+            return res.status(400).json({ error: "El ID proporcionado no es válido" });
+        }
+        const mision = await prisma.mision.findUnique({ where: { id: misionId }, select: { id: true } });
+        if (!mision) {
+            return res.status(404).json({ error: "Mision no encontrada" });
+        }
+        await prisma.pistaUsada.create({ data: { visitanteId, misionId } });
+        res.status(204).send();
+    }
+    catch(error){
+        console.error(error);
+        res.status(500).json({message: "No se pudo registrar el uso de la pista"});
+    }
+}
+
 export const updateMision = async(req: Request, res: Response) => {
     try {
         const { id } = req.params;

@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { API_URL } from '../../../config/api';
+import { visitanteFetch } from '../../../utils/visitanteApi';
 import * as Speech from 'expo-speech';
 
 import RespuestaIA from '../../../components/misiones/RespuestaIA';
@@ -89,6 +90,15 @@ export default function MisionActivaScreen() {
         setEstadoResolucion(estado);
     };
 
+    // Registrar la pista en el servidor (S6): la evaluación lee el descuento de acá
+    const registrarPista = () => {
+        setPistaUsada(true);
+        setMostrarPista(true);
+        if (mision?.id) {
+            visitanteFetch(`${API_URL}/misiones/${mision.id}/pista`, { method: 'POST' }).catch(() => {});
+        }
+    };
+
     const pedirPista = () => {
         if (!mision?.pista || pistaUsada) return;
         Alert.alert(
@@ -99,10 +109,7 @@ export default function MisionActivaScreen() {
                 {
                     text: 'Usar pista (−30%)',
                     style: 'destructive',
-                    onPress: () => {
-                        setPistaUsada(true);
-                        setMostrarPista(true);
-                    }
+                    onPress: registrarPista
                 }
             ]
         );
@@ -252,7 +259,7 @@ export default function MisionActivaScreen() {
 
                                 {panelPista}
 
-                                {mision.tipo === 'TRIVIA' && <TriviaOpciones mision={mision} onEvaluar={manejarCompletado} usoPista={pistaUsada} onUsarPista={() => { setPistaUsada(true); setMostrarPista(true); }} />}
+                                {mision.tipo === 'TRIVIA' && <TriviaOpciones mision={mision} onEvaluar={manejarCompletado} usoPista={pistaUsada} onUsarPista={registrarPista} />}
                                 {mision.tipo === 'EXPLICACION' && <RespuestaIA mision={mision} onEvaluar={manejarCompletado} usoPista={pistaUsada} />}
                             </>
                         )}
