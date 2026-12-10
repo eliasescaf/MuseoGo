@@ -7,7 +7,8 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
-    "probar-ia": "tsx scripts/probar-ia.ts"
+    "probar-ia": "tsx scripts/probar-ia.ts",
+    "test:e2e": "node tmp-e2e-remote.cjs"
   },
   "keywords": [],
   "author": "",
@@ -22,6 +23,7 @@
   "packageManager": "pnpm@11.24.0",
   "dependencies": {
     "@prisma/client": "^5.22.0",
+    "@supabase/supabase-js": "^2.120.0",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",

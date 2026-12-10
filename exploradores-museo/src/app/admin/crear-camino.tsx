@@ -28,7 +28,6 @@ export default function CrearCaminoScreen() {
   
   const [nombre, setNombre] = useState("");
   const [duracion, setDuracion] = useState("");
-  const [imagenUrl, setImagenUrl] = useState("");
   const [dificultad, setDificultad] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [guardando, setGuardando] = useState(false);
@@ -90,7 +89,6 @@ export default function CrearCaminoScreen() {
           nombre: nombre,
           descripcion: descripcion,
           duracion: duracionNum,
-          imagenUrl: imagenUrl.trim() || null,
           dificultad: dificultad.trim() || null,
           // Se crea oculto: se activa desde el detalle cuando tenga misiones
           activo: false,
@@ -106,7 +104,8 @@ export default function CrearCaminoScreen() {
         Alert.alert("¡Listo!", "El camino se creó oculto. Abrí su detalle, agregá misiones y activalo cuando esté listo.");
         router.replace("/admin/caminos");
       } else {
-        Alert.alert("Error", "Hubo un problema al crear el camino");
+        const dataError = await respuesta.json().catch(() => null);
+        Alert.alert("Error", dataError?.error || dataError?.message || "Hubo un problema al crear el camino");
       }
     } catch (error){
       console.error(error);
@@ -203,19 +202,6 @@ export default function CrearCaminoScreen() {
                 Escribí cuántos minutos dura el recorrido (solo el número).
               </Text>
             )}
-          </View>
-
-          <View>
-            <Text className="text-sm font-bold text-slate-700 mb-2 ml-1">
-              Imagen de portada (URL, opcional)
-            </Text>
-            <Input
-              placeholder="https://…"
-              value={imagenUrl}
-              onChangeText={setImagenUrl}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
           </View>
 
           <View>

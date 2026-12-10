@@ -25,6 +25,20 @@ export default function Screen() {
   const cambiarMultijugador = async () => {
     if (guardando || multijugador === null) return;
     const nuevoValor = !multijugador;
+    // Apagar es un cambio global e inmediato para todos los visitantes: confirmar
+    if (!nuevoValor) {
+        const confirmado = await new Promise<boolean>((resolve) => {
+            Alert.alert(
+                '¿Apagar el multijugador?',
+                'Afecta al instante a todos los visitantes: no van a poder crear ni unirse a salas.',
+                [
+                    { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
+                    { text: 'Apagar igual', style: 'destructive', onPress: () => resolve(true) },
+                ]
+            );
+        });
+        if (!confirmado) return;
+    }
     setMultijugador(nuevoValor);
     setGuardando(true);
     try {

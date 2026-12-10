@@ -83,6 +83,11 @@ export default function ObjetosScreen() {
                   {objeto.descripcion}
                 </Text>
               </View>
+              <View className={`ml-3 px-3 py-1 rounded-full shrink-0 ${objeto.activo ? 'bg-emerald-100' : 'bg-slate-200'}`}>
+                <Text className={`text-[10px] font-bold ${objeto.activo ? 'text-emerald-700' : 'text-slate-500'}`}>
+                  {objeto.activo ? 'ACTIVO' : 'OCULTO'}
+                </Text>
+              </View>
             </Pressable>
           )))}
           

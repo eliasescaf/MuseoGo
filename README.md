@@ -79,6 +79,8 @@ En desarrollo la app detecta la IP de tu PC automáticamente y apunta al backend
 
 Última versión instalable: [releases en GitHub](https://github.com/eliasescaf/MuseoGo/releases).
 
+> **Decisión de diseño:** la app se mantiene en orientación vertical. Las misiones están pensadas para jugarse caminando con el teléfono en una mano (cámara QR en vertical), y girar rompería ese flujo. Queda documentado como decisión consciente frente al criterio de accesibilidad de orientación (WCAG 2.1, 1.3.4).
+
 ---
 
 Desarrollado con Expo + React Native + Node.js + Supabase.

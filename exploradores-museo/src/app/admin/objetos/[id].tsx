@@ -1,6 +1,6 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState, useEffect, useRef } from "react";
+import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Pressable, ScrollView, Text, TextInput, View, Alert, Image, ActivityIndicator, Switch, BackHandler } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import QRCode from "react-native-qrcode-svg";
@@ -8,17 +8,13 @@ import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import {API_URL} from "../../../config/api";
 import { adminFetch } from "../../../utils/adminApi";
+import { subirFotoFirmada, borrarFotoPorUrl } from "../../../utils/fotos";
 import Zoomable from "../../../components/Zoomable";
-import { createClient } from "@supabase/supabase-js";
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
-import { decode } from 'base64-arraybuffer';
 import * as ImagePicker from "expo-image-picker";
 
-const SUPABASE_URL = "https://goayfftfasoqhqazlrqr.supabase.co";
-const SUPABASE_KEY = "sb_publishable_5wmNWlFry6jaIv1SmHCDFg_Cq-2L3hO"
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
 export default function DetalleObjetosScreen(){
     const router = useRouter();
@@ -131,6 +127,22 @@ export default function DetalleObjetosScreen(){
         }
     };
 
+    // Al volver a la pantalla, sincronizar solo el estado activo/desactivado
+    // desde el servidor (sin pisar lo que el admin esté escribiendo ni la foto elegida)
+    useFocusEffect(useCallback(() => {
+        let cancelado = false;
+        (async () => {
+            try {
+                const respuesta = await fetch(`${API_URL}/objetos/${id}`);
+                if (respuesta.ok && !cancelado) {
+                    const objeto = await respuesta.json();
+                    setActivo(objeto.activo ?? true);
+                }
+            } catch { /* si falla, queda el estado ya cargado */ }
+        })();
+        return () => { cancelado = true; };
+    }, [id]));
+
     const subirFoto = async (): Promise<string> => {
         if(!assetFoto){
             throw new Error("No hay foto seleccionada");
@@ -142,51 +154,28 @@ export default function DetalleObjetosScreen(){
             : 'image/jpeg';
         const extension = mime.split('/')[1].replace('jpeg', 'jpg');
 
-        // Nombre único para evitar duplicados si se toca Guardar dos veces
-        const sufijo = Math.random().toString(36).slice(2, 8);
-        const nombreArchivo = `${Date.now()}_${sufijo}_foto.${extension}`;
-
         const base64 = await FileSystem.readAsStringAsync(assetFoto.uri, {
             encoding: FileSystem.EncodingType.Base64
         });
 
-        const {error: errorStorage} = await supabase.storage
-            .from("fotos-objetos")
-            .upload(nombreArchivo, decode(base64), {
-                contentType: mime,
-            });
-
-        if (errorStorage){
-            console.error("Error de Supabase Storage:", errorStorage);
-            throw new Error(errorStorage.message);
-        }
-
-        const {data: publicUrlData} = supabase.storage
-            .from("fotos-objetos")
-            .getPublicUrl(nombreArchivo);
+        // Subida firmada: el backend autoriza esta única subida (sin permisos en el bucket)
+        const publicUrl = await subirFotoFirmada(base64, mime, extension);
 
         // Antes de considerarla guardada, comprobamos que el archivo quedó
         // realmente accesible en el bucket (evita URLs a fotos inexistentes)
-        const respuesta = await fetch(publicUrlData.publicUrl);
+        const respuesta = await fetch(publicUrl);
         if (!respuesta.ok) {
             throw new Error("La foto no quedó disponible en el almacenamiento, intentá de nuevo");
         }
 
-        return publicUrlData.publicUrl;
+        return publicUrl;
     };
 
     // Si la foto nueva reemplaza a una anterior del bucket, borramos SOLO el
     // archivo viejo (con los valores que existían al momento de guardar)
     const limpiarFotoVieja = async (urlVieja: string, urlNueva: string) => {
         if (!urlVieja || urlVieja === urlNueva) return;
-        const nombreArchivo = urlVieja.split('/').pop();
-        if(!nombreArchivo) return;
-        const {error} = await supabase.storage
-            .from('fotos-objetos')
-            .remove([nombreArchivo]);
-        if(error){
-            console.error('Error al borrar la foto anterior de Supabase:', error);
-        }
+        await borrarFotoPorUrl(urlVieja);
     };
 
     const editarObjeto = async () => {
@@ -238,7 +227,8 @@ export default function DetalleObjetosScreen(){
           Alert.alert('¡Listo!', 'El objeto fue actualizado exitosamente');
           router.replace("/admin/objetos");
         }else{
-          Alert.alert('Error', 'Hubo un problema al actualizar el objeto');
+          const dataError = await resultado.json().catch(() => null);
+          Alert.alert('Error', dataError?.error || dataError?.message || 'Hubo un problema al actualizar el objeto');
         }
       }
       catch(error){
@@ -291,19 +281,7 @@ export default function DetalleObjetosScreen(){
             {text: enUso ? "Eliminar igual" : "Eliminar", style: "destructive", onPress: async () => {
                 setProcesando(true);
                 try{
-                  if(imagenUrl){
-                    const nombreArchivo = imagenUrl.split('/').pop();
-
-                    if(nombreArchivo){
-                      const {error: errorStorage} = await supabase.storage
-                        .from('fotos-objetos')
-                        .remove([nombreArchivo]);
-
-                        if(errorStorage){
-                          console.error('Error al borrar foto de Supabase: ', errorStorage);
-                        }
-                    }
-                  }
+                  await borrarFotoPorUrl(imagenUrl);
                   const respuesta = await adminFetch(`${API_URL}/objetos/${id}`, {
                     method: 'DELETE'
                   });

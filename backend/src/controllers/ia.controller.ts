@@ -57,10 +57,23 @@ export const evaluarRespuesta = async (req: Request, res: Response) => {
             return res.status(400).json({ error: "La misión está desactivada" });
         }
 
+        // Intentos de la vuelta actual: los anteriores al último acierto no cuentan.
+        // Así, repetir un camino ya completado vuelve a tener sus 2 intentos
+        // en la trivia/respuesta abierta en vez de quedar bloqueado de por vida.
+        const ultimoCorrecto = await prisma.intentoMision.findFirst({
+            where: {
+                visitanteId: visitanteNumerico,
+                misionId: misionNumerica,
+                correcto: true,
+            },
+            orderBy: { createdAt: 'desc' },
+            select: { createdAt: true },
+        });
         const intentosPrevios = await prisma.intentoMision.count({
             where: {
                 visitanteId: visitanteNumerico,
                 misionId: misionNumerica,
+                ...(ultimoCorrecto ? { createdAt: { gt: ultimoCorrecto.createdAt } } : {}),
             },
         });
 
@@ -88,14 +101,15 @@ export const evaluarRespuesta = async (req: Request, res: Response) => {
                 .filter(Boolean)
                 .join("\n");
 
-            const inicio = Date.now();
-            resultado = await evaluarRespuestaAbierta({
+            const entrada = {
                 titulo: mision.titulo,
                 consigna: mision.descripcion ?? "",
                 respuestaEsperada: mision.respuestaCorrecta ?? "",
                 contextoObjeto,
                 respuestaVisitante: textoRespuesta,
-            });
+            };
+            const inicio = Date.now();
+            resultado = await evaluarRespuestaAbierta(entrada);
             latenciaMs = Date.now() - inicio;
         } else if (mision.tipo === "TRIVIA") {
             resultado = evaluarTrivia(mision, textoRespuesta, intentosPrevios);

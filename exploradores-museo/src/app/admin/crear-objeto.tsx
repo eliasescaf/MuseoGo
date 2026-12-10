@@ -2,7 +2,6 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect} from "expo-router";
 import { useState, useCallback, useEffect, useRef } from "react";
 import * as FileSystem from 'expo-file-system/legacy';
-import { decode } from 'base64-arraybuffer';
 import * as ImagePicker from "expo-image-picker";
 import { Pressable, ScrollView, Text, TextInput, View, Alert, Image, BackHandler } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -13,12 +12,7 @@ import { Input } from "../../components/ui/input";
 import { API_URL } from "../../config/api";
 import { adminFetch } from "../../utils/adminApi";
 import Zoomable from "../../components/Zoomable";
-import { createClient } from "@supabase/supabase-js";
-
-const SUPABASE_URL = "https://goayfftfasoqhqazlrqr.supabase.co";
-const SUPABASE_KEY = "sb_publishable_5wmNWlFry6jaIv1SmHCDFg_Cq-2L3hO"
-
-const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+import { subirFotoFirmada } from "../../utils/fotos";
 
 export default function CrearObjetoScreen() {
   const router = useRouter();
@@ -123,33 +117,21 @@ export default function CrearObjetoScreen() {
           ? assetFoto.mimeType
           : 'image/jpeg';
         const extension = mime.split('/')[1].replace('jpeg', 'jpg');
-        const nombreArchivo = `${Date.now()}_foto.${extension}`;
 
         const base64 = await FileSystem.readAsStringAsync(imagenUrl, { 
           encoding: FileSystem.EncodingType.Base64 
         });
       
 
-      const {error: errorStorage} = await supabase.storage
-        .from("fotos-objetos")
-        .upload(nombreArchivo, decode(base64), {
-          contentType: mime,
-        });
-
-      if (errorStorage){
-        console.error("Error de Supabase Storage:", errorStorage); 
-        
-        Alert.alert("Error de la nube", errorStorage.message); 
-        
+      try {
+        // Subida firmada: el backend autoriza esta única subida (sin permisos en el bucket)
+        urlFinalFoto = await subirFotoFirmada(base64, mime, extension);
+      } catch (errorSubida: any) {
+        console.error("Error subiendo la foto:", errorSubida);
+        Alert.alert("Error de la nube", errorSubida?.message || "No se pudo subir la foto");
         setGuardando(false);
         return;
       }
-
-      const {data: publicUrlData} = supabase.storage
-        .from("fotos-objetos")
-        .getPublicUrl(nombreArchivo);
-
-        urlFinalFoto = publicUrlData.publicUrl;
       }
 
       const respuesta = await adminFetch(`${API_URL}/objetos`, {

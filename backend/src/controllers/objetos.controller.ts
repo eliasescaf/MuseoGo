@@ -1,5 +1,6 @@
 import {Response, Request} from 'express';
 import {prisma} from '../prisma';
+import {BUCKET_FOTOS, getSupabaseAdmin, supabaseUrl} from '../utils/storage';
 
 export const getObjetos = async (req: Request, res: Response) => {
     try {
@@ -87,6 +88,51 @@ export const updateObjeto = async (req: Request, res: Response) => {
     catch(error){
         console.error("Error al actualizar: ", error);
         res.status(500).json({error: "Hubo un problema al actualizar objeto"});
+    }
+}
+
+// URL firmada de subida (solo admin): el backend, con la clave secreta,
+// autoriza UNA subida a un path concreto. La app sube el archivo con el token
+// sin necesitar permisos de escritura en el bucket.
+export const crearUrlFirmadaSubida = async (req: Request, res: Response) => {
+    try {
+        const extensionRaw = typeof req.body?.extension === 'string' ? req.body.extension.toLowerCase() : 'jpg';
+        const extension = /^[a-z0-9]{2,5}$/.test(extensionRaw) ? extensionRaw : 'jpg';
+        const sufijo = Math.random().toString(36).slice(2, 8);
+        const path = `${Date.now()}_${sufijo}_foto.${extension}`;
+
+        const {data, error} = await getSupabaseAdmin().storage
+            .from(BUCKET_FOTOS)
+            .createSignedUploadUrl(path);
+        if (error) throw error;
+
+        res.json({
+            path,
+            token: data.token,
+            signedUrl: data.signedUrl,
+            publicUrl: `${supabaseUrl()}/storage/v1/object/public/${BUCKET_FOTOS}/${path}`
+        });
+    } catch (error) {
+        console.error("Error al crear la URL firmada de subida: ", error);
+        res.status(500).json({error: "No se pudo preparar la subida de la foto"});
+    }
+}
+
+// Borrado de foto del bucket (solo admin, vía clave secreta)
+export const borrarFoto = async (req: Request, res: Response) => {
+    try {
+        const path = typeof req.body?.path === 'string' ? req.body.path : '';
+        if (!path || path.includes('..') || path.startsWith('/')) {
+            return res.status(400).json({error: "Path de foto no válido"});
+        }
+        const {error} = await getSupabaseAdmin().storage
+            .from(BUCKET_FOTOS)
+            .remove([path]);
+        if (error) throw error;
+        res.status(204).send();
+    } catch (error) {
+        console.error("Error al borrar la foto: ", error);
+        res.status(500).json({error: "No se pudo borrar la foto"});
     }
 }
 

@@ -114,16 +114,7 @@ export default function ProgresoScreen() {
                                 {progreso?.puntosTotales ?? 0} PTS
                             </Text>
                             <Text className="text-sm text-blue-100">
-                                Explorador · nivel {Math.floor((progreso?.puntosTotales ?? 0) / 100) + 1}
-                            </Text>
-                            <View className="h-2 rounded-full bg-white/25 mt-3 overflow-hidden">
-                                <View
-                                    className="h-2 rounded-full bg-amber-400"
-                                    style={{ width: `${((progreso?.puntosTotales ?? 0) % 100)}%` }}
-                                />
-                            </View>
-                            <Text className="text-xs text-blue-100 mt-1.5">
-                                Faltan {(Math.floor((progreso?.puntosTotales ?? 0) / 100) + 1) * 100 - (progreso?.puntosTotales ?? 0)} pts para el nivel {Math.floor((progreso?.puntosTotales ?? 0) / 100) + 2}
+                                Puntos acumulados en el museo
                             </Text>
                         </View>
                         <View className="h-12 w-12 rounded-2xl bg-white/20 items-center justify-center shrink-0">

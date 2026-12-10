@@ -30,7 +30,8 @@ export const getCaminos = async (req: Request, res: Response) => {
             const bloqueado = !!camino.caminoRequeridoId && !idsCompletados.has(camino.caminoRequeridoId);
             return {
                 ...camino,
-                dificultad: calcularDificultad(camino.duracion, camino._count.misiones),
+                // ADM04: si el admin fijó la dificultad, manda esa; si no, se calcula
+                dificultad: camino.dificultad || calcularDificultad(camino.duracion, camino._count.misiones),
                 bloqueado,
                 completado: idsCompletados.has(camino.id)
             };
@@ -140,7 +141,7 @@ export const getCaminoById = async (req: Request, res: Response) => {
 
         res.json({
             ...camino,
-            dificultad: calcularDificultad(camino.duracion, camino.misiones.length),
+            dificultad: camino.dificultad || calcularDificultad(camino.duracion, camino.misiones.length),
             bloqueado: !!camino.caminoRequeridoId && !idsCompletados.has(camino.caminoRequeridoId),
             completado: idsCompletados.has(camino.id)
         });

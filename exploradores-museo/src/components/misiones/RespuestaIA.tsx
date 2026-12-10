@@ -67,6 +67,23 @@ export default function RespuestaIA({ mision, onEvaluar, usoPista = false }: { m
         setInput('');
         setEvaluando(true);
 
+        // Si la evaluación no llega (sin wifi, 429, 5xx), el intento NO se consumió:
+        // el texto vuelve al cuadro para reenviar y, si veníamos de una respuesta
+        // evaluada, reaparecen los botones de mejorar/quedarse con el puntaje previo.
+        const alFallar = (textoAi: string) => {
+            setMensajes(prev => [...prev, {
+                id: (Date.now() + 1).toString(),
+                emisor: 'ai',
+                texto: textoAi
+            }]);
+            setInput(textoUsuario);
+            if (ultimoResultado) setPuedeMejorar(true);
+        };
+
+        // Timeout propio de la app (~20 s): si el servidor/IA no responde,
+        // se corta y el texto queda en el cuadro para reenviar (alFallar)
+        const controladorTimeout = new AbortController();
+        const timerTimeout = setTimeout(() => controladorTimeout.abort(), 20000);
         try {
             const response = await visitanteFetch(`${API_URL}/ia/evaluar`, {
                 method: 'POST',
@@ -75,8 +92,10 @@ export default function RespuestaIA({ mision, onEvaluar, usoPista = false }: { m
                     misionId: mision.id,
                     respuesta: textoUsuario,
                     usoPista
-                })
+                }),
+                signal: controladorTimeout.signal,
             });
+            clearTimeout(timerTimeout);
 
             const data = await response.json().catch(() => null);
 
@@ -104,22 +123,18 @@ export default function RespuestaIA({ mision, onEvaluar, usoPista = false }: { m
                     setPuedeMejorar(true);
                 }
             } else {
-                setMensajes(prev => [...prev, {
-                    id: (Date.now() + 1).toString(),
-                    emisor: 'ai',
-                    texto: response.status === 429
-                        ? 'Estoy descansando un momento (límite de consultas). Probá de nuevo en un minuto.'
-                        : data?.error || 'No pudimos verificar tu respuesta. Revisá la conexión e intentá de nuevo.'
-                }]);
+                alFallar(response.status === 429
+                    ? 'Estoy descansando un momento (límite de consultas). Tu respuesta quedó en el cuadro: reenviá en un minuto.'
+                    : `${data?.error || 'No pudimos verificar tu respuesta.'} Tu respuesta quedó en el cuadro: revisá la conexión y reenviá.`);
             }
         } catch (error) {
             console.error("Error consultando a la IA:", error);
-            setMensajes(prev => [...prev, {
-                id: (Date.now() + 1).toString(),
-                emisor: 'ai',
-                texto: 'No pudimos verificar tu respuesta. Revisá la conexión e intentá de nuevo.'
-            }]);
+            const esTimeout = error instanceof Error && error.name === 'AbortError';
+            alFallar(esTimeout
+                ? 'El Curador está tardando mucho en responder. Tu respuesta quedó en el cuadro: probá de nuevo en un momento.'
+                : 'No pudimos verificar tu respuesta. Tu respuesta quedó en el cuadro: revisá la conexión y reenviá.');
         } finally {
+            clearTimeout(timerTimeout);
             setEvaluando(false);
         }
     };

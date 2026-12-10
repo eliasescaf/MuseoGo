@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCallback, useRef, useState } from "react";
 
 import {API_URL} from "../../config/api";
-import { adminFetch } from "../../utils/adminApi";
 import Zoomable from "../../components/Zoomable";
 
 export default function CaminosScreen() {
@@ -15,7 +14,6 @@ export default function CaminosScreen() {
 
   const [caminos, setCaminos] = useState([]);
   const [cargando, setCargando] = useState(true);
-  const [stats, setStats] = useState<{ visitantesHoy: number; caminosActivos: number; misionConMasFallos: { titulo: string; fallos: number } | null } | null>(null);
 
   const cargarCaminos = () => {
     setCargando(true);
@@ -33,10 +31,6 @@ export default function CaminosScreen() {
 
   useFocusEffect(useCallback(() => {
     setCargando(true);
-    adminFetch(`${API_URL}/admin/stats`)
-      .then(response => response.ok ? response.json() : null)
-      .then((data) => { if (data) setStats(data); })
-      .catch(() => { /* los indicadores son opcionales */ });
     fetch(`${API_URL}/caminos`)
       .then(response => response.json())
       .then((data) => {
@@ -73,24 +67,6 @@ export default function CaminosScreen() {
       </View>
 
       <ScrollView ref={scrollRef} className="flex-1 px-6" showsVerticalScrollIndicator={false}>
-
-        {stats && (
-          <View className="flex-row flex-wrap gap-2 mb-6">
-            <View className="bg-white border border-slate-200 rounded-2xl px-3 py-2">
-              <Text className="text-[10px] font-bold text-slate-400 uppercase">{stats.visitantesHoy} visitas hoy</Text>
-            </View>
-            <View className="bg-white border border-slate-200 rounded-2xl px-3 py-2">
-              <Text className="text-[10px] font-bold text-slate-400 uppercase">{stats.caminosActivos} caminos activos</Text>
-            </View>
-            {stats.misionConMasFallos && (
-              <View className="bg-amber-50 border border-amber-200 rounded-2xl px-3 py-2">
-                <Text className="text-[10px] font-bold text-amber-700 uppercase" numberOfLines={1}>
-                  Más fallos: {stats.misionConMasFallos.titulo} ({stats.misionConMasFallos.fallos})
-                </Text>
-              </View>
-            )}
-          </View>
-        )}
 
         <Pressable 
           onPress={() => router.replace("/admin/crear-camino")} 

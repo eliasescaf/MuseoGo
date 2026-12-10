@@ -201,7 +201,9 @@ const calcularResultados = async (visitanteId: number, caminoId: number, persist
                     visitanteId_caminoId: { visitanteId, caminoId }
                 },
                 update: {
-                    puntosGanados,
+                    // Regla de repetición (M10): se conserva la mejor vuelta,
+                    // repetir nunca baja el puntaje guardado del camino
+                    puntosGanados: Math.max(completadoPrevio?.puntosGanados ?? 0, puntosGanados),
                     completadoEn: new Date()
                 },
                 create: {
@@ -236,7 +238,7 @@ const calcularResultados = async (visitanteId: number, caminoId: number, persist
 
         const puntosGanadosMostrados = usarGuardados && completadoPrevio
             ? completadoPrevio.puntosGanados
-            : puntosGanados;
+            : Math.max(completadoPrevio?.puntosGanados ?? 0, puntosGanados);
 
         const insigniasDelCamino = await prisma.insigniaVisitante.findMany({
             where: { visitanteId, caminoId },

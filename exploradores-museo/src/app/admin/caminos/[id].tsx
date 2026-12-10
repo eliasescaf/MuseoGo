@@ -26,7 +26,6 @@ export default function DetalleCaminoScreen(){
     const [nombre, setNombre] = useState("");
     const [descripcion, setDescripcion] = useState("");
     const [duracion, setDuracion] = useState("");
-    const [imagenUrl, setImagenUrl] = useState("");
     const [dificultad, setDificultad] = useState("");
     const [activo, setActivo] = useState(true);
     const [misionesSeleccionadas, setMisionesSeleccionadas] = useState<any[]>([]);
@@ -78,7 +77,6 @@ export default function DetalleCaminoScreen(){
                     setNombre(camino.nombre);
                     setDescripcion(camino.descripcion);
                     setDuracion(camino.duracion ? camino.duracion.toString() : "");
-                    setImagenUrl(camino.imagenUrl || "");
                     setDificultad(camino.dificultad || "");
                     setActivo(camino.activo);
                     setCaminoRequeridoId(camino.caminoRequeridoId ?? null);
@@ -127,6 +125,10 @@ export default function DetalleCaminoScreen(){
                 Alert.alert("Duración no válida", "La duración tiene que ser un entero mayor que 0 minutos.");
                 return;
             }
+            if (activo && misionesSeleccionadas.length === 0) {
+                Alert.alert("Camino sin misiones", "Un camino sin misiones no puede activarse. Agregale al menos una misión o dejalo oculto.");
+                return;
+            }
 
             setProcesando(true);
 
@@ -137,7 +139,6 @@ export default function DetalleCaminoScreen(){
                     nombre,
                     descripcion,
                     duracion: Number(duracion),
-                    imagenUrl: imagenUrl.trim() || null,
                     dificultad: dificultad.trim() || null,
                     activo,
                     caminoRequeridoId,
@@ -152,7 +153,8 @@ export default function DetalleCaminoScreen(){
                 Alert.alert("¡Listo!", "El camino fue actualizado correctamente");
                 router.replace("/admin/caminos");
             } else {
-                Alert.alert("Error", "Hubo un error al actualizar el camino");
+                const dataError = await respuesta.json().catch(() => null);
+                Alert.alert("Error", dataError?.error || dataError?.message || "Hubo un error al actualizar el camino");
             }
         } catch (error) {
             console.error(error);
@@ -256,6 +258,16 @@ export default function DetalleCaminoScreen(){
         setMisionesSeleccionadas(misionesSeleccionadas.filter(m => m.id !== id));
     };
 
+    // ADM11: reordenar con flechas (el orden de la lista es el orden del camino)
+    const moverMision = (index: number, direccion: -1 | 1) => {
+        const destino = index + direccion;
+        if (destino < 0 || destino >= misionesSeleccionadas.length) return;
+        const copia = [...misionesSeleccionadas];
+        const [movida] = copia.splice(index, 1);
+        copia.splice(destino, 0, movida);
+        setMisionesSeleccionadas(copia);
+    };
+
     if (cargando) {
         return (
             <View className="flex-1 bg-white items-center justify-center">
@@ -303,11 +315,6 @@ export default function DetalleCaminoScreen(){
                                 Escribí cuántos minutos dura el recorrido (solo el número).
                             </Text>
                         )}
-                    </View>
-
-                    <View>
-                        <Text className="text-sm font-bold text-slate-700 mb-2 ml-1">Imagen de portada (URL, opcional)</Text>
-                        <Input placeholder="https://…" value={imagenUrl} onChangeText={setImagenUrl} autoCapitalize="none" autoCorrect={false} />
                     </View>
 
                     <View>
@@ -387,7 +394,13 @@ export default function DetalleCaminoScreen(){
                                         )}
                                     </View>
 
-                                    <Pressable onPress={() => removerMision(mision.id)} className="p-2 active:bg-red-50 rounded-lg">
+                                    <Pressable onPress={() => moverMision(index, -1)} disabled={index === 0} accessibilityLabel="Subir misión" className={`p-2 rounded-lg ${index === 0 ? 'opacity-30' : 'active:bg-blue-50'}`}>
+                                        <Ionicons name="arrow-up" size={18} color="#334155" />
+                                    </Pressable>
+                                    <Pressable onPress={() => moverMision(index, 1)} disabled={index === misionesSeleccionadas.length - 1} accessibilityLabel="Bajar misión" className={`p-2 rounded-lg ${index === misionesSeleccionadas.length - 1 ? 'opacity-30' : 'active:bg-blue-50'}`}>
+                                        <Ionicons name="arrow-down" size={18} color="#334155" />
+                                    </Pressable>
+                                    <Pressable onPress={() => removerMision(mision.id)} accessibilityLabel="Quitar misión" className="p-2 active:bg-red-50 rounded-lg">
                                         <MaterialCommunityIcons name="trash-can-outline" size={20} color="#ef4444" />
                                     </Pressable>
                                 </View>
