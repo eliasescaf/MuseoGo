@@ -24,6 +24,7 @@ type ProgresoData = {
         nombre: string;
         descripcion?: string;
         duracion?: number;
+        tiempoRealMinutos?: number | null;
         puntosGanados: number;
         completadoEn: string;
     }>;
@@ -229,11 +230,18 @@ export default function ProgresoScreen() {
                                         </Text>
                                     </View>
 
-                                    {camino.duracion ? (
+                                    {camino.tiempoRealMinutos != null ? (
                                         <View className="flex-row items-center bg-slate-100 px-3 py-1.5 rounded-xl">
                                             <Ionicons name="time-outline" size={14} color="#64748b" />
                                             <Text className="text-xs font-bold text-slate-600 ml-1">
-                                                {camino.duracion} min
+                                                {camino.tiempoRealMinutos} min
+                                            </Text>
+                                        </View>
+                                    ) : camino.duracion ? (
+                                        <View className="flex-row items-center bg-slate-100 px-3 py-1.5 rounded-xl">
+                                            <Ionicons name="time-outline" size={14} color="#64748b" />
+                                            <Text className="text-xs font-bold text-slate-600 ml-1">
+                                                ~{camino.duracion} min
                                             </Text>
                                         </View>
                                     ) : null}

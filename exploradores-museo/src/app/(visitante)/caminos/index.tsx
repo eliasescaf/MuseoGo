@@ -179,6 +179,12 @@ export default function CaminosVisitanteScreen() {
 
                                     {/* Badges: estado, misiones, dificultad y duración */}
                                     <View className="flex-row items-center gap-3 flex-wrap">
+                                        <View className="flex-row items-center bg-amber-100 px-3 py-1.5 rounded-xl">
+                                            <MaterialCommunityIcons name="star-circle" size={14} color="#d97706" />
+                                            <Text className="text-xs font-bold text-amber-700 ml-1">
+                                                {camino.puntosTotales ?? 0} pts
+                                            </Text>
+                                        </View>
                                         {camino.completado && (
                                             <View className="flex-row items-center bg-emerald-100 px-3 py-1.5 rounded-xl">
                                                 <Ionicons name="checkmark-circle" size={14} color="#047857" />

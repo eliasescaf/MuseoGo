@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, ActivityIndicator, ScrollView, BackHandler } from 'react-native';
+import { View, Text, Pressable, ActivityIndicator, ScrollView, BackHandler, Animated, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons, FontAwesome5 } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +26,48 @@ type Estadisticas = {
     intentosFallidos: number;
     misionesPerfectas: number;
 };
+
+const COLORES_CONFETI = ['#F59E0B', '#2563EB', '#059669', '#DB2777', '#7C3AED'];
+
+// Festejo al completar el camino: lluvia de papelitos sobre el resumen (sin librerías)
+function ConfettiCelebracion() {
+    const { width, height } = useWindowDimensions();
+    const progreso = useRef(new Animated.Value(0)).current;
+    const piezas = Array.from({ length: 42 }, (_, i) => ({
+        x: (((i * 97) % 100) / 100) * width,
+        rotaciones: 2 + (i % 3),
+        color: COLORES_CONFETI[i % COLORES_CONFETI.length],
+        size: 8 + (i % 4) * 2,
+    }));
+
+    useEffect(() => {
+        Animated.timing(progreso, { toValue: 1, duration: 4200, useNativeDriver: true }).start();
+    }, [progreso]);
+
+    return (
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: height * 0.75, zIndex: 10 }}>
+            {piezas.map((pieza, i) => (
+                <Animated.View
+                    key={i}
+                    style={{
+                        position: 'absolute',
+                        left: pieza.x,
+                        top: 0,
+                        width: pieza.size,
+                        height: pieza.size * 0.6,
+                        backgroundColor: pieza.color,
+                        borderRadius: 2,
+                        opacity: progreso.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1, 1, 0] }),
+                        transform: [
+                            { translateY: progreso.interpolate({ inputRange: [0, 1], outputRange: [-30, height * 0.75] }) },
+                            { rotate: progreso.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${360 * pieza.rotaciones}deg`] }) },
+                        ],
+                    }}
+                />
+            ))}
+        </View>
+    );
+}
 
 export default function ResultadosCaminoScreen() {
     const { caminoId, origen } = useLocalSearchParams();
@@ -148,6 +190,7 @@ export default function ResultadosCaminoScreen() {
     return (
         <Zoomable scrollRef={scrollRef}>
         <View className="flex-1 bg-slate-50">
+            {resultados.puntosObtenidos > 0 && <ConfettiCelebracion />}
             <ScrollView
                 ref={scrollRef}
                 contentContainerStyle={{
@@ -206,6 +249,20 @@ export default function ResultadosCaminoScreen() {
                             </Text>
                         )}
                     </View>
+
+                    {resultados.puntosPosibles > 0 && (
+                        <View className="mb-4">
+                            <View className="h-2.5 rounded-full bg-amber-100 overflow-hidden">
+                                <View
+                                    className="h-2.5 rounded-full bg-amber-500"
+                                    style={{ width: `${Math.min(100, Math.round((resultados.puntosObtenidos / resultados.puntosPosibles) * 100))}%` }}
+                                />
+                            </View>
+                            <Text className="text-xs text-slate-400 text-center mt-1.5">
+                                {Math.min(100, Math.round((resultados.puntosObtenidos / resultados.puntosPosibles) * 100))}% del máximo posible
+                            </Text>
+                        </View>
+                    )}
 
                     <View className="flex-row gap-2">
                         <View className="flex-1 bg-sky-50 border border-sky-100 rounded-2xl p-3 items-center">
@@ -274,12 +331,16 @@ export default function ResultadosCaminoScreen() {
 
                 {/* Caminos desbloqueados: solo un aviso simple, sin navegación */}
                 {resultados.desbloqueados.length > 0 && (
-                    <View className="flex-row items-center bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-3 mb-6">
+                    <Pressable
+                        onPress={() => router.replace(`/(visitante)/caminos/${resultados.desbloqueados[0].id}`)}
+                        className="flex-row items-center bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-3 mb-6 active:bg-emerald-100"
+                    >
                         <MaterialCommunityIcons name="lock-open-variant" size={20} color="#059669" />
                         <Text className="flex-1 text-emerald-800 font-bold ml-3">
-                            ¡Desbloqueaste {resultados.desbloqueados.map((camino) => camino.nombre).join(' y ')}!
+                            ¡Desbloqueaste {resultados.desbloqueados.map((camino) => camino.nombre).join(' y ')}! Tocá para jugarlo
                         </Text>
-                    </View>
+                        <Ionicons name="arrow-forward" size={18} color="#059669" />
+                    </Pressable>
                 )}
 
                 <Pressable

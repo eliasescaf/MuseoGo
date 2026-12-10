@@ -80,26 +80,15 @@ export default function IndexScreen() {
             </View>
           </Pressable>
 
-          <Pressable 
+          <Pressable
             onPress={() => router.push("/admin-login")}
-            className="flex-row min-h-[76px] items-center gap-4 rounded-3xl bg-sky-50/50 px-5 py-4 border border-slate-200/60 active:opacity-80"
+            className="flex-row items-center justify-center gap-2 py-2 active:opacity-70"
+            accessibilityLabel="Ingresar al panel de administrador"
           >
-            <View className="h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-slate-200/50">
-              <Ionicons name="settings-sharp" size={20} color="#64748b" />
-            </View>
-            
-            <View className="flex-1">
-              <Text className="text-lg font-bold text-slate-700">
-                Administrador
-              </Text>
-              <Text className="text-xs font-semibold text-slate-500 mt-0.5">
-                Gestión de salas y misiones
-              </Text>
-            </View>
-
-            <View className="items-center justify-center">
-              <Ionicons name="chevron-forward" size={20} color="#cbd5e1" />
-            </View>
+            <Ionicons name="settings-outline" size={16} color="#64748b" />
+            <Text className="text-sm font-semibold text-slate-500">
+              ¿Trabajás en el museo? Ingresar al panel
+            </Text>
           </Pressable>
 
         </View>

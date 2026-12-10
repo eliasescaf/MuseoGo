@@ -12,6 +12,8 @@ export const getCaminos = async (req: Request, res: Response) => {
         const caminos = await prisma.camino.findMany({
             include: {
                 _count: { select: { misiones: true } },
+                // Puntos totales del camino para la chapita de la tarjeta
+                misiones: { select: { mision: { select: { puntos: true } } } },
                 // El nombre del camino requerido, para avisos de bloqueo precisos
                 caminoRequerido: { select: { id: true, nombre: true } }
             }
@@ -28,10 +30,12 @@ export const getCaminos = async (req: Request, res: Response) => {
 
         res.json(caminos.map(camino => {
             const bloqueado = !!camino.caminoRequeridoId && !idsCompletados.has(camino.caminoRequeridoId);
+            const { misiones: misionesDelCamino, ...caminoSinMisiones } = camino;
             return {
-                ...camino,
+                ...caminoSinMisiones,
                 // ADM04: si el admin fijó la dificultad, manda esa; si no, se calcula
                 dificultad: camino.dificultad || calcularDificultad(camino.duracion, camino._count.misiones),
+                puntosTotales: misionesDelCamino.reduce((sum, m) => sum + (m.mision?.puntos ?? 0), 0),
                 bloqueado,
                 completado: idsCompletados.has(camino.id)
             };

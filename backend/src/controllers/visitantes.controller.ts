@@ -72,6 +72,19 @@ export const obtenerProgreso = async (req: Request, res: Response) => {
             orderBy: { completadoEn: 'desc' }
         });
 
+        // Tiempo real de la última vuelta completada por camino (del Recorrido, M1)
+        const recorridosCompletados = await prisma.recorrido.findMany({
+            where: { visitanteId, estado: 'COMPLETADO', fin: { not: null } },
+            orderBy: { fin: 'desc' },
+            select: { caminoId: true, inicio: true, fin: true }
+        });
+        const tiempoPorCamino = new Map<number, number>();
+        for (const r of recorridosCompletados) {
+            if (!tiempoPorCamino.has(r.caminoId) && r.fin) {
+                tiempoPorCamino.set(r.caminoId, Math.max(0, Math.round((r.fin.getTime() - r.inicio.getTime()) / 60000)));
+            }
+        }
+
         return res.json({
             alias: visitante.alias,
             puntosTotales: visitante.puntosTotales,
@@ -81,6 +94,7 @@ export const obtenerProgreso = async (req: Request, res: Response) => {
                 nombre: c.camino?.nombre ?? 'Camino eliminado',
                 descripcion: c.camino?.descripcion ?? null,
                 duracion: c.camino?.duracion ?? null,
+                tiempoRealMinutos: tiempoPorCamino.get(c.caminoId) ?? null,
                 puntosGanados: c.puntosGanados,
                 completadoEn: c.completadoEn
             }))

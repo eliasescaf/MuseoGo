@@ -2,7 +2,9 @@ import "dotenv/config";
 import OpenAI from "openai";
 
 const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
-const MODELO_POR_DEFECTO = "openai/gpt-oss-120b";
+// 20b en vez de 120b: mismo dataset 15/15 y ~40% más rápido; para corregir
+// una respuesta corta no hace falta el modelo grande (ver scripts/probar-ia.ts)
+const MODELO_POR_DEFECTO = "openai/gpt-oss-20b";
 
 // Versión del prompt y modelo usados: se guardan en cada intento evaluado
 // por IA para que los puntajes sean comparables entre cambios de prompt/modelo.
@@ -59,7 +61,8 @@ function crearCliente(): OpenAI | null {
     return new OpenAI({
         apiKey,
         baseURL: GROQ_BASE_URL,
-        timeout: 15000,
+        // 10s por intento: en el peor caso (1 reintento) son ~20s, alineado al timeout de la app
+        timeout: 10000,
         maxRetries: 1,
     });
 }

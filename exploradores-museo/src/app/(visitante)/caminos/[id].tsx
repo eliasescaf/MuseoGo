@@ -20,7 +20,7 @@ export default function DetalleCaminoScreen() {
     const [multijugadorOn, setMultijugadorOn] = useState(false);
     const [creandoSala, setCreandoSala] = useState(false);
     const [salaActiva, setSalaActiva] = useState<{ id: number; caminoId?: number } | null>(null);
-    const [avance, setAvance] = useState<{ siguienteMisionId: number | null; siguienteOrden: number | null; resueltasCantidad: number; completado: boolean } | null>(null);
+    const [avance, setAvance] = useState<{ siguienteMisionId: number | null; siguienteOrden: number | null; resueltasCantidad: number; resueltas?: number[]; completado: boolean } | null>(null);
 
     useFocusEffect(
         useCallback(() => {
@@ -193,13 +193,17 @@ export default function DetalleCaminoScreen() {
                                         <View className="absolute left-[15px] top-8 w-0.5 h-full bg-blue-200 -z-10" />
                                     )}
                                     
-                                    <View className="w-8 h-8 rounded-full bg-blue-100 border-2 border-blue-500 items-center justify-center mr-4 mt-1 bg-white">
-                                        <Text className="text-blue-600 font-black text-xs">
-                                            {item.orden}
-                                        </Text>
+                                    <View className={`w-8 h-8 rounded-full border-2 items-center justify-center mr-4 mt-1 ${avance?.resueltas?.includes(misionData.id) ? 'bg-emerald-500 border-emerald-500' : avance?.siguienteMisionId === misionData.id ? 'bg-blue-600 border-blue-600' : 'bg-blue-100 border-blue-500'}`}>
+                                        {avance?.resueltas?.includes(misionData.id) ? (
+                                            <Ionicons name="checkmark" size={16} color="white" />
+                                        ) : (
+                                            <Text className={`font-black text-xs ${avance?.siguienteMisionId === misionData.id ? 'text-white' : 'text-blue-600'}`}>
+                                                {item.orden}
+                                            </Text>
+                                        )}
                                     </View>
 
-                                    <View className="flex-1 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                                    <View className={`flex-1 p-4 rounded-2xl border shadow-sm ${avance?.siguienteMisionId === misionData.id ? 'bg-blue-50 border-blue-400' : 'bg-white border-slate-200'}`}>
                                         <Text className="font-bold text-slate-800 text-base mb-1">
                                             {misionData.titulo}
                                         </Text>

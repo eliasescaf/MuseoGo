@@ -223,9 +223,13 @@ export default function SalaScreen() {
                             <Text className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">
                                 PIN para unirse
                             </Text>
-                            <Text className="text-4xl font-black text-blue-600 tracking-[8px]">
-                                {sala.codigo}
-                            </Text>
+                            <View className="flex-row gap-2 mt-1">
+                                {sala.codigo.split('').map((digito, i) => (
+                                    <View key={i} className="w-11 h-12 rounded-xl bg-blue-50 border-2 border-blue-200 items-center justify-center">
+                                        <Text className="text-2xl font-black text-blue-700">{digito}</Text>
+                                    </View>
+                                ))}
+                            </View>
                             <Text className="text-xs text-slate-500 mt-2 text-center">
                                 Compartí este código con tus compañeros para que entren a la sala
                             </Text>
@@ -334,12 +338,24 @@ export default function SalaScreen() {
                                     soyYo ? 'bg-blue-50 border-blue-200' : 'bg-white border-slate-200'
                                 }`}
                             >
-                                <View className="w-7 h-7 rounded-full bg-slate-100 items-center justify-center mr-3">
-                                    <Text className="text-xs font-black text-slate-600">{index + 1}</Text>
+                                <View
+                                    className="w-7 h-7 rounded-full items-center justify-center mr-2"
+                                    style={finalizada && index < 3 ? { backgroundColor: ['#F59E0B', '#94A3B8', '#B45309'][index] } : undefined}
+                                >
+                                    <Text className={`text-xs font-black ${finalizada && index < 3 ? 'text-white' : 'text-slate-600'}`}>{index + 1}</Text>
+                                </View>
+                                <View
+                                    className="w-9 h-9 rounded-full items-center justify-center mr-3"
+                                    style={{ backgroundColor: ['#2563eb', '#059669', '#d97706', '#7c3aed', '#db2777'][p.visitanteId % 5] }}
+                                >
+                                    <Text className="text-white font-black text-sm">{p.alias.charAt(0).toUpperCase()}</Text>
                                 </View>
                                 <View className="flex-1">
                                     <View className="flex-row items-center">
                                         <Text className="font-bold text-slate-800">{p.alias}</Text>
+                                        {finalizada && index === 0 && (
+                                            <MaterialCommunityIcons name="trophy" size={14} color="#d97706" />
+                                        )}
                                         {p.esHost && (
                                             <MaterialCommunityIcons name="crown" size={13} color="#d97706" />
                                         )}

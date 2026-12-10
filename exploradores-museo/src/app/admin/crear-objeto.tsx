@@ -101,7 +101,7 @@ export default function CrearObjetoScreen() {
 
   const guardarObjeto = async () => {
     if(!nombre.trim() || !descripcion.trim()){
-      Alert.alert("Error", "El nombre y la descripción deben ser obligatorios");
+      Alert.alert("Error", "El nombre y la descripción son obligatorios");
       return;
     }
     setGuardando(true);
