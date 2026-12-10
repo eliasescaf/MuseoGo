@@ -20,6 +20,7 @@ export default function DetalleCaminoScreen() {
     const [multijugadorOn, setMultijugadorOn] = useState(false);
     const [creandoSala, setCreandoSala] = useState(false);
     const [salaActiva, setSalaActiva] = useState<{ id: number; caminoId?: number } | null>(null);
+    const [avance, setAvance] = useState<{ siguienteMisionId: number | null; siguienteOrden: number | null; resueltasCantidad: number; completado: boolean } | null>(null);
 
     useFocusEffect(
         useCallback(() => {
@@ -53,8 +54,14 @@ export default function DetalleCaminoScreen() {
                     .then(r => r.json())
                     .then((sala) => setSalaActiva(sala?.id ? { id: sala.id, caminoId: sala.camino?.id } : null))
                     .catch(() => setSalaActiva(null));
+                // Retomar: en qué misión venía este visitante en la vuelta actual
+                visitanteFetch(`${API_URL}/visitantes/${visitanteId}/caminos/${id}/avance`)
+                    .then(r => r.ok ? r.json() : null)
+                    .then((data) => setAvance(data))
+                    .catch(() => setAvance(null));
             } else {
                 setSalaActiva(null);
+                setAvance(null);
             }
         }, [visitanteId])
     );
@@ -256,8 +263,12 @@ export default function DetalleCaminoScreen() {
                     <Pressable
                         onPress={() => {
                             if (camino.bloqueado) return;
-                            const primera = [...(camino.misiones ?? [])].sort((a: any, b: any) => a.orden - b.orden)[0];
-                            router.push(`/(visitante)/mision-activa/${primera.misionId}?caminoId=${camino.id}`);
+                            const ordenadas = [...(camino.misiones ?? [])].sort((a: any, b: any) => a.orden - b.orden);
+                            const destinoId = avance?.siguienteMisionId ?? ordenadas[0]?.misionId;
+                            if (destinoId) {
+                                const salaParam = salaActiva && salaActiva.caminoId === camino.id ? `&salaId=${salaActiva.id}` : '';
+                                router.push(`/(visitante)/mision-activa/${destinoId}?caminoId=${camino.id}${salaParam}`);
+                            }
                         }}
                         disabled={camino.bloqueado || !camino.misiones?.length}
                         className={`h-14 rounded-2xl items-center justify-center shadow-sm flex-row ${
@@ -265,7 +276,13 @@ export default function DetalleCaminoScreen() {
                         }`}
                     >
                         <Text className="text-white font-bold text-lg mr-2">
-                            {camino.bloqueado ? 'Camino bloqueado' : 'Iniciar Camino'}
+                            {camino.bloqueado
+                                ? 'Camino bloqueado'
+                                : avance?.completado && avance.resueltasCantidad === 0
+                                    ? 'Jugar de nuevo'
+                                    : avance && avance.resueltasCantidad > 0 && avance.siguienteOrden
+                                        ? `Continuar · misión ${avance.siguienteOrden}`
+                                        : 'Iniciar Camino'}
                         </Text>
                         {camino.bloqueado ? (
                             <Ionicons name="lock-closed" size={18} color="white" />

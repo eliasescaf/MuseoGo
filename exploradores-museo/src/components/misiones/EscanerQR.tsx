@@ -8,7 +8,7 @@ import { API_URL } from '../../config/api';
 import { visitanteFetch } from '../../utils/visitanteApi';
 import type { ResultadoMision } from '../../types/mision';
 
-export default function EscanerQR({ mision, onEvaluar, usoPista = false }: { mision: any, onEvaluar: (resultado: ResultadoMision) => void, usoPista?: boolean }) {
+export default function EscanerQR({ mision, onEvaluar, usoPista = false, caminoId, salaId }: { mision: any, onEvaluar: (resultado: ResultadoMision) => void, usoPista?: boolean, caminoId?: string | number | string[], salaId?: string | number | string[] }) {
     const [permiso, pedirPermiso] = useCameraPermissions();
     const insets = useSafeAreaInsets();
     const [escaneado, setEscaneado] = useState(false);
@@ -64,6 +64,8 @@ export default function EscanerQR({ mision, onEvaluar, usoPista = false }: { mis
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     misionId: mision.id,
+                    ...(caminoId ? { caminoId: Number(caminoId) } : {}),
+                    ...(salaId ? { salaId: Number(salaId) } : {}),
                     respuesta: codigo,
                     usoPista,
                 }),

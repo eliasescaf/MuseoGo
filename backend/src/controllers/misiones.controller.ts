@@ -1,4 +1,5 @@
 import {Request, Response} from 'express';
+import { Prisma } from '@prisma/client';
 import {prisma} from '../prisma';
 
 // Select público de misión: deliberadamente NO incluye `respuestaCorrecta`
@@ -71,7 +72,7 @@ export const createMision = async(req: Request, res: Response) => {
                 tipo,
                 puntos: puntosNumerico,
                 objetoId: objetoId ? Number(objetoId) : null,
-                opciones: opciones ? JSON.stringify(opciones) : null,
+                opciones: opciones ? opciones : Prisma.DbNull,
                 respuestaCorrecta: respuestaCorrecta?.trim() || null,
                 pista: pista?.trim() || null
             }
@@ -196,7 +197,7 @@ export const updateMision = async(req: Request, res: Response) => {
                 activo: activo !== undefined ? activo : true,
                 puntos: puntosNumerico,
                 objetoId: objetoId ? Number(objetoId) : null,
-                opciones: opciones ? JSON.stringify(opciones) : null,
+                opciones: opciones ? opciones : Prisma.DbNull,
                 respuestaCorrecta: respuestaCorrecta?.trim() || null,
                 pista: pista?.trim() || null
             }
@@ -223,11 +224,15 @@ export const deleteMision = async (req: Request, res: Response) => {
             });
         }
 
-        await prisma.mision.delete({
-            where: {
-                id: Number(id)
-            }
-        })
+        // Sin intentos, las pistas registradas se borran junto con la misión (FK Restrict)
+        await prisma.$transaction([
+            prisma.pistaUsada.deleteMany({ where: { misionId: Number(id) } }),
+            prisma.mision.delete({
+                where: {
+                    id: Number(id)
+                }
+            })
+        ])
         res.status(204).send();
     }
     catch(error: any){

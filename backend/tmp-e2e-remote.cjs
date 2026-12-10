@@ -38,6 +38,7 @@ const limpiar = async () => {
             await prisma.camino.deleteMany({ where: { id: { in: creados.caminoIds } } });
         }
         if (creados.misionIds.length) {
+            await prisma.pistaUsada.deleteMany({ where: { misionId: { in: creados.misionIds } } });
             await prisma.mision.deleteMany({ where: { id: { in: creados.misionIds } } });
         }
         if (creados.visitanteId) {
@@ -139,15 +140,17 @@ const run = async () => {
     const detalleB = await req(`/caminos/${caminoB.id}?visitanteId=${visitante.id}`);
     check(detalleB.caminoRequerido?.nombre === caminoA.nombre, 'detalle B informa el camino requerido');
 
+    // La pista se registra en el servidor (S6): el cuerpo ya no puede declarar usoPista
+    await req(`/misiones/${misionA.id}/pista`, { method: 'POST' }, tokenVisitante);
+
     const evaluacion = await req('/ia/evaluar', {
         method: 'POST',
         body: JSON.stringify({
             misionId: misionA.id,
             respuesta: '30%',
-            usoPista: true,
         }),
     }, tokenVisitante);
-    check(evaluacion.puntaje === 100 && evaluacion.usoPista === true, 'evaluación guarda usoPista');
+    check(evaluacion.puntaje === 100 && evaluacion.usoPista === true, 'evaluación guarda usoPista (registrada en servidor)');
 
     // El GET de resultados solo lee: todavía no debe figurar como completado
     await req(`/visitantes/${visitante.id}/caminos/${caminoA.id}/resultados`, {}, tokenVisitante);

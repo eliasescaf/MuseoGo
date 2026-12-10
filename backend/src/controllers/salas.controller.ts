@@ -165,17 +165,25 @@ const calcularRanking = async (salaId: number) => {
     const misionIds = caminoMisiones.map(m => m.misionId);
     const puntosMision = new Map(caminoMisiones.map(m => [m.misionId, m.mision?.puntos ?? 0]));
 
-    const filtroIntentos: any = {
-        visitanteId: { in: participantes.map(p => p.visitante.id) },
-        misionId: { in: misionIds },
-        createdAt: { gte: sala.createdAt }
-    };
-    if (sala.finalizadaEn) filtroIntentos.createdAt.lte = sala.finalizadaEn;
-
-    const intentos = await prisma.intentoMision.findMany({
-        where: filtroIntentos,
-        orderBy: { createdAt: 'asc' }
+    // M1: si los intentos quedaron etiquetados con recorridos de esta sala, el
+    // ranking sale de ahí (sin ventanas de tiempo); si no, ventana legacy.
+    const recorridosSala = await prisma.recorrido.findMany({
+        where: { salaId },
+        select: { id: true }
     });
+    const intentos = recorridosSala.length > 0
+        ? await prisma.intentoMision.findMany({
+            where: { recorridoId: { in: recorridosSala.map(r => r.id) }, misionId: { in: misionIds } },
+            orderBy: { createdAt: 'asc' }
+        })
+        : await prisma.intentoMision.findMany({
+            where: {
+                visitanteId: { in: participantes.map(p => p.visitante.id) },
+                misionId: { in: misionIds },
+                createdAt: { gte: sala.createdAt, ...(sala.finalizadaEn ? { lte: sala.finalizadaEn } : {}) }
+            },
+            orderBy: { createdAt: 'asc' }
+        });
 
     // Último intento exitoso por misión (igual que en los resultados del camino)
     const ultimoExitoso = new Map<string, (typeof intentos)[number]>(); // clave "visitanteId:misionId"

@@ -1,6 +1,6 @@
 import {Router} from 'express';
 import type { Router as ExpressRouter } from 'express';
-import { registrarVisitante, obtenerProgreso, obtenerResultadosCamino, finalizarCamino, borrarVisitante } from '../controllers/visitantes.controller';
+import { registrarVisitante, obtenerProgreso, obtenerResultadosCamino, obtenerAvanceCamino, finalizarCamino, borrarVisitante } from '../controllers/visitantes.controller';
 import { optionalVisitante, requireVisitante } from '../middleware/requireVisitante';
 
 const router: ExpressRouter = Router();
@@ -10,6 +10,7 @@ const router: ExpressRouter = Router();
 router.post("/", optionalVisitante, registrarVisitante);
 router.delete("/:visitanteId", requireVisitante, borrarVisitante);
 router.get("/:visitanteId/progreso", requireVisitante, obtenerProgreso);
+router.get("/:visitanteId/caminos/:caminoId/avance", requireVisitante, obtenerAvanceCamino);
 router.post("/:visitanteId/caminos/:caminoId/finalizar", requireVisitante, finalizarCamino);
 router.get("/:visitanteId/caminos/:caminoId/resultados", requireVisitante, obtenerResultadosCamino);
 

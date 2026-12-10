@@ -13,7 +13,7 @@ interface Mensaje {
     texto: string;
 }
 
-export default function RespuestaIA({ mision, onEvaluar, usoPista = false }: { mision: any, onEvaluar: (resultado: ResultadoMision) => void, usoPista?: boolean }) {
+export default function RespuestaIA({ mision, onEvaluar, usoPista = false, caminoId, salaId }: { mision: any, onEvaluar: (resultado: ResultadoMision) => void, usoPista?: boolean, caminoId?: string | number | string[], salaId?: string | number | string[] }) {
     
     const { alias } = useVisitanteStore();
     const insets = useSafeAreaInsets();
@@ -90,6 +90,8 @@ export default function RespuestaIA({ mision, onEvaluar, usoPista = false }: { m
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     misionId: mision.id,
+                    ...(caminoId ? { caminoId: Number(caminoId) } : {}),
+                    ...(salaId ? { salaId: Number(salaId) } : {}),
                     respuesta: textoUsuario,
                     usoPista
                 }),

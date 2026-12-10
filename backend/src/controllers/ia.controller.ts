@@ -24,7 +24,7 @@ export const evaluarRespuesta = async (req: Request, res: Response) => {
         }
         const visitanteNumerico = visitanteAutenticado.id;
 
-        const { misionId, respuesta } = req.body ?? {};
+        const { misionId, respuesta, caminoId, salaId } = req.body ?? {};
 
         const misionNumerica = Number(misionId);
         const textoRespuesta = typeof respuesta === "string" ? respuesta.trim() : "";
@@ -130,10 +130,49 @@ export const evaluarRespuesta = async (req: Request, res: Response) => {
             });
         }
 
+        // Recorrido (M1): si la app indica el camino, el intento queda etiquetado
+        // con la vuelta en curso (se crea al primer intento de la vuelta).
+        let recorridoId: number | null = null;
+        const caminoNumerico = Number(caminoId);
+        if (Number.isInteger(caminoNumerico) && caminoNumerico > 0) {
+            const caminoExiste = await prisma.camino.findUnique({ where: { id: caminoNumerico }, select: { id: true } });
+            if (caminoExiste) {
+                const salaNumerica = Number(salaId);
+                const salaValida = Number.isInteger(salaNumerica) && salaNumerica > 0
+                    ? await prisma.sala.findUnique({ where: { id: salaNumerica }, select: { id: true } })
+                    : null;
+                const recorridoPrevio = await prisma.recorrido.findFirst({
+                    where: { visitanteId: visitanteNumerico, caminoId: caminoNumerico, estado: 'EN_CURSO' },
+                    orderBy: { createdAt: 'desc' },
+                    select: { id: true, salaId: true },
+                });
+                let recorrido = recorridoPrevio;
+                if (recorrido && salaValida && !recorrido.salaId) {
+                    recorrido = await prisma.recorrido.update({
+                        where: { id: recorrido.id },
+                        data: { salaId: salaValida.id },
+                        select: { id: true, salaId: true },
+                    });
+                }
+                if (!recorrido) {
+                    recorrido = await prisma.recorrido.create({
+                        data: {
+                            visitanteId: visitanteNumerico,
+                            caminoId: caminoNumerico,
+                            salaId: salaValida?.id ?? null,
+                        },
+                        select: { id: true, salaId: true },
+                    });
+                }
+                recorridoId = recorrido.id;
+            }
+        }
+
         const intento = await prisma.intentoMision.create({
             data: {
                 visitanteId: visitanteNumerico,
                 misionId: misionNumerica,
+                recorridoId,
                 respuesta: textoRespuesta,
                 puntaje: resultado.puntaje,
                 correcto: resultado.correcto,
@@ -195,7 +234,7 @@ function evaluarQR(
 }
 
 function evaluarTrivia(
-    mision: { respuestaCorrecta: string | null; opciones: string | null },
+    mision: { respuestaCorrecta: string | null; opciones: unknown },
     respuestaVisitante: string,
     intentosPrevios: number
 ): ResultadoIntento {
@@ -203,13 +242,13 @@ function evaluarTrivia(
     const indice = Number(respuestaVisitante);
 
     if (Number.isInteger(indice) && mision.opciones) {
-        try {
-            const opciones = JSON.parse(mision.opciones);
-
-            if (Array.isArray(opciones) && typeof opciones[indice] === "string") {
-                respuesta = opciones[indice];
-            }
-        } catch {
+        // Columna Json: ya llega como array (se tolera texto JSON heredado)
+        let opciones: unknown = mision.opciones;
+        if (typeof opciones === 'string') {
+            try { opciones = JSON.parse(opciones); } catch { opciones = null; }
+        }
+        if (Array.isArray(opciones) && typeof opciones[indice] === "string") {
+            respuesta = opciones[indice];
         }
     }
 

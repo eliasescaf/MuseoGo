@@ -1,4 +1,4 @@
-import { Text, View, Pressable, LogBox, Alert, ActivityIndicator } from "react-native";
+import { Text, View, Pressable, LogBox, Alert, ActivityIndicator, TextInput } from "react-native";
 import { useState, useCallback } from "react";
 import { useFocusEffect } from "expo-router";
 import { API_URL } from "../../config/api";
@@ -14,12 +14,18 @@ export default function Screen() {
   const [multijugador, setMultijugador] = useState<boolean | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [estadisticas, setEstadisticas] = useState<any>(null);
+  const [mensajePost, setMensajePost] = useState('');
+  const [guardandoMensaje, setGuardandoMensaje] = useState(false);
 
   useFocusEffect(useCallback(() => {
     fetch(`${API_URL}/config/MULTIJUGADOR`)
       .then(r => r.json())
       .then(data => setMultijugador(data.valor === 'ON'))
       .catch(() => setMultijugador(false));
+    fetch(`${API_URL}/config/MENSAJE_POST_MISION`)
+      .then(r => r.json())
+      .then(data => setMensajePost(data.valor && data.valor !== 'OFF' ? data.valor : ''))
+      .catch(() => setMensajePost(''));
     adminFetch(`${API_URL}/admin/estadisticas`)
       .then(r => r.ok ? r.json() : null)
       .then(data => { if (data) setEstadisticas(data); })
@@ -104,6 +110,45 @@ export default function Screen() {
           )}
 
         </View>
+      </View>
+
+      {/* ADM15: qué se muestra al completar una misión (vacío = textos actuales) */}
+      <View className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 mt-4">
+        <Text className="text-base font-bold text-slate-800">Mensaje al completar una misión</Text>
+        <Text className="text-sm text-slate-500 mt-1 mb-3">
+          Se muestra en la pantalla de resultado de cada misión. Si queda vacío, se usan los textos actuales.
+        </Text>
+        <TextInput
+          value={mensajePost}
+          onChangeText={setMensajePost}
+          placeholder="Ej: ¡Buen trabajo, explorador! El museo te agradece tu visita."
+          multiline
+          numberOfLines={3}
+          className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base text-slate-800"
+          style={{ minHeight: 70, textAlignVertical: 'top' }}
+        />
+        <Pressable
+          onPress={async () => {
+            setGuardandoMensaje(true);
+            try {
+              const respuesta = await adminFetch(`${API_URL}/config`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ clave: 'MENSAJE_POST_MISION', valor: mensajePost.trim() })
+              });
+              if (respuesta.ok) Alert.alert('¡Listo!', 'El mensaje se guardó');
+              else Alert.alert('Error', 'No se pudo guardar el mensaje');
+            } catch {
+              Alert.alert('Error', 'No se pudo conectar con el servidor');
+            } finally {
+              setGuardandoMensaje(false);
+            }
+          }}
+          disabled={guardandoMensaje}
+          className={`rounded-2xl h-12 items-center justify-center mt-3 ${guardandoMensaje ? 'bg-blue-300' : 'bg-blue-600 active:bg-blue-700'}`}
+        >
+          <Text className="text-white font-bold">{guardandoMensaje ? 'Guardando…' : 'Guardar mensaje'}</Text>
+        </Pressable>
       </View>
 
       {/* Estadísticas del museo (idea del informe): qué falla más y qué se completa más */}

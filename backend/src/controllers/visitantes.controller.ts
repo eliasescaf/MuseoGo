@@ -115,6 +115,89 @@ export const borrarVisitante = async (req: Request, res: Response) => {
     }
 };
 
+// Avance de un camino para "Continuar": misiones ya resueltas en la vuelta
+// actual (desde la última vez que lo completó) y la siguiente a jugar.
+// Sin tabla Recorrido todavía (M1): se deriva de los intentos, igual que resultados.
+export const obtenerAvanceCamino = async (req: Request, res: Response) => {
+    try {
+        const visitanteId = parseInt(req.params.visitanteId as string);
+        const caminoId = parseInt(req.params.caminoId as string);
+
+        if (isNaN(visitanteId) || isNaN(caminoId)) {
+            return res.status(400).json({ error: "IDs inválidos" });
+        }
+        if (!esElMismoVisitante(req, visitanteId)) {
+            return res.status(403).json({ error: "No podés ver el avance de otro visitante" });
+        }
+
+        const camino = await prisma.camino.findUnique({
+            where: { id: caminoId },
+            include: { misiones: { orderBy: { orden: 'asc' }, select: { misionId: true } } }
+        });
+        if (!camino) {
+            return res.status(404).json({ error: "Camino no encontrado" });
+        }
+
+        // M1: con recorrido en curso, el avance sale de sus propios intentos
+        const recorridoEnCurso = await prisma.recorrido.findFirst({
+            where: { visitanteId, caminoId, estado: 'EN_CURSO' },
+            orderBy: { createdAt: 'desc' },
+            select: { id: true }
+        });
+        if (recorridoEnCurso) {
+            const misionIdsRec = camino.misiones.map((m: any) => m.misionId);
+            const correctosRec = await prisma.intentoMision.findMany({
+                where: { recorridoId: recorridoEnCurso.id, correcto: true },
+                select: { misionId: true },
+                distinct: ['misionId']
+            });
+            const resueltasRecIds = correctosRec.map(c => c.misionId);
+            const setRec = new Set(resueltasRecIds);
+            const indiceRec = camino.misiones.findIndex((m: any) => !setRec.has(m.misionId));
+            return res.json({
+                completado: false,
+                resueltas: resueltasRecIds,
+                resueltasCantidad: resueltasRecIds.length,
+                totalMisiones: misionIdsRec.length,
+                siguienteMisionId: indiceRec >= 0 ? misionIdsRec[indiceRec] : null,
+                siguienteOrden: indiceRec >= 0 ? indiceRec + 1 : null,
+            });
+        }
+
+        const completadoPrevio = await prisma.caminoCompletado.findUnique({
+            where: { visitanteId_caminoId: { visitanteId, caminoId } },
+            select: { completadoEn: true }
+        });
+
+        const misionIds = camino.misiones.map(m => m.misionId);
+        const correctos = await prisma.intentoMision.findMany({
+            where: {
+                visitanteId,
+                misionId: { in: misionIds },
+                correcto: true,
+                ...(completadoPrevio ? { createdAt: { gt: completadoPrevio.completadoEn } } : {}),
+            },
+            select: { misionId: true },
+            distinct: ['misionId']
+        });
+        const resueltasIds = correctos.map(c => c.misionId);
+        const resueltasSet = new Set(resueltasIds);
+        const indiceSiguiente = camino.misiones.findIndex(m => !resueltasSet.has(m.misionId));
+
+        return res.json({
+            completado: !!completadoPrevio,
+            resueltas: resueltasIds,
+            resueltasCantidad: resueltasIds.length,
+            totalMisiones: misionIds.length,
+            siguienteMisionId: indiceSiguiente >= 0 ? misionIds[indiceSiguiente] : null,
+            siguienteOrden: indiceSiguiente >= 0 ? indiceSiguiente + 1 : null,
+        });
+    } catch (error) {
+        console.error("Error al obtener el avance del camino:", error);
+        return res.status(500).json({ error: "Fallo al obtener el avance" });
+    }
+};
+
 // Cálculo de resultados de un camino. Con `persistir=false` (GET) solo lee:
 // NO marca el camino como completado, NO recalcula puntos guardados ni otorga
 // insignias. La escritura ocurre únicamente en finalizarCamino (POST), que
@@ -140,6 +223,17 @@ const calcularResultados = async (visitanteId: number, caminoId: number, persist
         });
         const desdeUltimaVuelta = completadoPrevio?.completadoEn ?? null;
 
+        // M1: si hay recorrido para esta vuelta, sus intentos son la fuente (sin adivinar por ventanas)
+        const recorridoActual = await prisma.recorrido.findFirst({
+            where: { visitanteId, caminoId },
+            orderBy: { createdAt: 'desc' },
+            select: { id: true, estado: true }
+        });
+        const intentosDelRecorrido = recorridoActual
+            ? await prisma.intentoMision.findMany({ where: { recorridoId: recorridoActual.id }, orderBy: { createdAt: 'asc' } })
+            : [];
+        const usarRecorrido = intentosDelRecorrido.length > 0;
+
         const intentosExitosos = await prisma.intentoMision.findMany({
             where: {
                 visitanteId: visitanteId,
@@ -150,13 +244,15 @@ const calcularResultados = async (visitanteId: number, caminoId: number, persist
             orderBy: { createdAt: 'desc' }
         });
 
-        const todosLosIntentos = await prisma.intentoMision.findMany({
-            where: {
-                visitanteId: visitanteId,
-                misionId: { in: misionIds }
-            },
-            orderBy: { createdAt: 'asc' }
-        });
+        const todosLosIntentos = usarRecorrido
+            ? intentosDelRecorrido
+            : await prisma.intentoMision.findMany({
+                where: {
+                    visitanteId: visitanteId,
+                    misionId: { in: misionIds }
+                },
+                orderBy: { createdAt: 'asc' }
+            });
 
         // Puntos de la ÚLTIMA respuesta por misión: "Mejorar mi respuesta" reemplaza
         // a la anterior (coherente con lo que muestra la pantalla de la misión).
@@ -173,15 +269,17 @@ const calcularResultados = async (visitanteId: number, caminoId: number, persist
         const misionesCorrectas = intentosExitosos.length;
         const puntosPosibles = camino.misiones.reduce((sum, m) => sum + (m.mision?.puntos ?? 0), 0);
 
-        const intentosDeLaVuelta = desdeUltimaVuelta
-            ? todosLosIntentos.filter(i => i.createdAt > desdeUltimaVuelta)
-            : todosLosIntentos;
+        const intentosDeLaVuelta = usarRecorrido
+            ? intentosDelRecorrido
+            : desdeUltimaVuelta
+                ? todosLosIntentos.filter(i => i.createdAt > desdeUltimaVuelta)
+                : todosLosIntentos;
         const correctosEnVuelta = new Set(
             intentosDeLaVuelta.filter(i => i.correcto).map(i => i.misionId)
         );
         const esRevisita = !!completadoPrevio && intentosDeLaVuelta.length === 0;
         const vueltaIncompleta = !!completadoPrevio && !esRevisita && correctosEnVuelta.size < misionIds.length;
-        const usarGuardados = !!completadoPrevio && (esRevisita || vueltaIncompleta);
+        const usarGuardados = usarRecorrido ? false : !!completadoPrevio && (esRevisita || vueltaIncompleta);
         const intentosParaResumen = usarGuardados || intentosDeLaVuelta.length === 0
             ? todosLosIntentos
             : intentosDeLaVuelta;
@@ -204,6 +302,18 @@ const calcularResultados = async (visitanteId: number, caminoId: number, persist
 
         // Escritura: solo al finalizar (POST), nunca en el GET de resultados
         if (persistir && !usarGuardados) {
+            // Cerrar el recorrido en curso de esta vuelta, si existe (M1)
+            const recorridoEnCurso = await prisma.recorrido.findFirst({
+                where: { visitanteId, caminoId, estado: 'EN_CURSO' },
+                orderBy: { createdAt: 'desc' },
+                select: { id: true },
+            });
+            if (recorridoEnCurso) {
+                await prisma.recorrido.update({
+                    where: { id: recorridoEnCurso.id },
+                    data: { estado: 'COMPLETADO', fin: new Date() },
+                });
+            }
             await prisma.caminoCompletado.upsert({
                 where: {
                     visitanteId_caminoId: { visitanteId, caminoId }
@@ -321,11 +431,23 @@ export const finalizarCamino = async (req: Request, res: Response) => {
         }
 
         const misionIds = caminoMisiones.map(m => m.misionId);
-        const intentos = await prisma.intentoMision.findMany({
-            where: { visitanteId, misionId: { in: misionIds } },
-            select: { misionId: true },
-            distinct: ['misionId']
+        // M1: con recorrido en curso, las misiones con intento son las de ese recorrido
+        const recorridoEnCurso = await prisma.recorrido.findFirst({
+            where: { visitanteId, caminoId, estado: 'EN_CURSO' },
+            orderBy: { createdAt: 'desc' },
+            select: { id: true }
         });
+        const intentos = recorridoEnCurso
+            ? await prisma.intentoMision.findMany({
+                where: { recorridoId: recorridoEnCurso.id },
+                select: { misionId: true },
+                distinct: ['misionId']
+            })
+            : await prisma.intentoMision.findMany({
+                where: { visitanteId, misionId: { in: misionIds } },
+                select: { misionId: true },
+                distinct: ['misionId']
+            });
         const conIntento = new Set(intentos.map(i => i.misionId));
         const faltantes = caminoMisiones
             .filter(m => !conIntento.has(m.misionId))

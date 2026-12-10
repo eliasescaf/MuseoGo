@@ -7,7 +7,9 @@ export const getConfiguracion = async (req: Request, res: Response) => {
         const clave = typeof req.params.clave === 'string' ? req.params.clave : undefined;
         if (clave) {
             const item = await prisma.configuracion.findUnique({ where: { clave } });
-            return res.json({ clave, valor: item?.valor ?? 'OFF' });
+            // El mensaje post-misión (ADM15) es texto libre: vacío si no está definido
+            const porDefecto = clave === 'MENSAJE_POST_MISION' ? '' : 'OFF';
+            return res.json({ clave, valor: item?.valor ?? porDefecto });
         }
         const todos = await prisma.configuracion.findMany();
         res.json(todos);
@@ -22,6 +24,10 @@ export const setConfiguracion = async (req: Request, res: Response) => {
         const {clave, valor} = req.body;
         if (!clave || typeof valor !== 'string') {
             return res.status(400).json({error: "Se requieren clave y valor"});
+        }
+        // M3: las claves booleanas solo aceptan ON/OFF (el resto, texto libre)
+        if (clave === 'MULTIJUGADOR' && valor !== 'ON' && valor !== 'OFF') {
+            return res.status(400).json({error: "El valor de MULTIJUGADOR debe ser ON u OFF"});
         }
         const item = await prisma.configuracion.upsert({
             where: { clave },

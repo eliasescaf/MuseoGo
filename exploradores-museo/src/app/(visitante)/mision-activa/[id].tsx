@@ -14,7 +14,7 @@ import ChipPuestoSala from '../../../components/misiones/ChipPuestoSala';
 import type { EstadoMision, ResultadoMision } from '../../../types/mision';
 
 export default function MisionActivaScreen() {
-    const { id, caminoId } = useLocalSearchParams();
+    const { id, caminoId, salaId } = useLocalSearchParams();
     const router = useRouter();
     const insets = useSafeAreaInsets();
 
@@ -29,6 +29,7 @@ export default function MisionActivaScreen() {
     const [feedbackIA, setFeedbackIA] = useState<string | null>(null);
     const [pistaUsada, setPistaUsada] = useState(false);
     const [mostrarPista, setMostrarPista] = useState(false);
+    const [mensajePostMision, setMensajePostMision] = useState('');
 
     // Detener la voz al cambiar de misión o salir de la pantalla
     useEffect(() => {
@@ -45,6 +46,14 @@ export default function MisionActivaScreen() {
         Speech.stop();
         Speech.speak(feedbackIA, { language: 'es-AR', rate: 1.0 });
     };
+
+    // ADM15: mensaje post-misión que establece el administrador (vacío = textos actuales)
+    useEffect(() => {
+        fetch(`${API_URL}/config/MENSAJE_POST_MISION`)
+            .then(r => r.ok ? r.json() : null)
+            .then((data) => { if (data?.valor) setMensajePostMision(data.valor); })
+            .catch(() => {});
+    }, []);
 
     useEffect(() => {
         const fetchDatos = async () => {
@@ -241,7 +250,7 @@ export default function MisionActivaScreen() {
 
                                 {/* Cámara ocupa el resto */}
                                 <View className="flex-1 mt-4">
-                                    <EscanerQR mision={mision} onEvaluar={manejarCompletado} usoPista={pistaUsada} />
+                                    <EscanerQR mision={mision} onEvaluar={manejarCompletado} usoPista={pistaUsada} caminoId={caminoId} salaId={salaId} />
                                 </View>
                             </>
                         ) : (
@@ -259,8 +268,8 @@ export default function MisionActivaScreen() {
 
                                 {panelPista}
 
-                                {mision.tipo === 'TRIVIA' && <TriviaOpciones mision={mision} onEvaluar={manejarCompletado} usoPista={pistaUsada} onUsarPista={registrarPista} />}
-                                {mision.tipo === 'EXPLICACION' && <RespuestaIA mision={mision} onEvaluar={manejarCompletado} usoPista={pistaUsada} />}
+                                {mision.tipo === 'TRIVIA' && <TriviaOpciones mision={mision} onEvaluar={manejarCompletado} usoPista={pistaUsada} onUsarPista={registrarPista} caminoId={caminoId} salaId={salaId} />}
+                                {mision.tipo === 'EXPLICACION' && <RespuestaIA mision={mision} onEvaluar={manejarCompletado} usoPista={pistaUsada} caminoId={caminoId} salaId={salaId} />}
                             </>
                         )}
                     </View>
@@ -290,6 +299,10 @@ export default function MisionActivaScreen() {
                                     <Ionicons name="volume-high-outline" size={16} color="#1d4ed8" />
                                     <Text className="text-blue-700 font-bold text-sm ml-1.5">Escuchar devolución</Text>
                                 </Pressable>
+                            )}
+
+                            {mensajePostMision && (
+                                <Text className="text-base font-semibold text-slate-600 text-center mb-4 px-2">{mensajePostMision}</Text>
                             )}
 
                             {pistaUsada && (

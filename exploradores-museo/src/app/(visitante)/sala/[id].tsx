@@ -76,7 +76,7 @@ export default function SalaScreen() {
                 const ordenadas = [...(data.misiones ?? [])].sort((a: any, b: any) => a.orden - b.orden);
                 const primera = ordenadas[0]?.mision;
                 if (primera?.id) {
-                    router.push(`/(visitante)/mision-activa/${primera.id}?caminoId=${caminoIdSala}`);
+                    router.push(`/(visitante)/mision-activa/${primera.id}?caminoId=${caminoIdSala}&salaId=${sala.id}`);
                     return;
                 }
             }

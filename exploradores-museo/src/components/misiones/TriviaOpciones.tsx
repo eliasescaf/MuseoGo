@@ -6,7 +6,7 @@ import { API_URL } from '../../config/api';
 import { visitanteFetch } from '../../utils/visitanteApi';
 import type { ResultadoMision } from '../../types/mision';
 
-export default function TriviaOpciones({ mision, onEvaluar, usoPista = false, onUsarPista }: { mision: any, onEvaluar: (resultado: ResultadoMision) => void, usoPista?: boolean, onUsarPista?: () => void }) {
+export default function TriviaOpciones({ mision, onEvaluar, usoPista = false, onUsarPista, caminoId, salaId }: { mision: any, onEvaluar: (resultado: ResultadoMision) => void, usoPista?: boolean, onUsarPista?: () => void, caminoId?: string | number | string[], salaId?: string | number | string[] }) {
     const insets = useSafeAreaInsets();
 
     const [opciones, setOpciones] = useState<string[]>([]);
@@ -42,6 +42,8 @@ export default function TriviaOpciones({ mision, onEvaluar, usoPista = false, on
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     misionId: mision.id,
+                    ...(caminoId ? { caminoId: Number(caminoId) } : {}),
+                    ...(salaId ? { salaId: Number(salaId) } : {}),
                     respuesta: seleccionada,
                     usoPista: usoPistaEfectivo
                 })

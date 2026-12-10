@@ -24,6 +24,7 @@ model Camino {
 
   misiones         CaminoMision[]
   visitantesLogros CaminoCompletado[]
+  recorridos      Recorrido[]
   insigniasGanadas InsigniaVisitante[]
   salas            Sala[]
 
@@ -31,14 +32,33 @@ model Camino {
   updatedAt DateTime @updatedAt
 }
 
+enum TipoMision {
+  QR_OBJETO
+  TRIVIA
+  EXPLICACION
+  ACERTIJO
+}
+
+enum EstadoSala {
+  ESPERANDO
+  EN_JUEGO
+  FINALIZADA
+}
+
+enum TipoInsignia {
+  SIN_PISTAS
+  PERFECTO
+  SIN_FALLOS
+}
+
 model Mision {
-  id                Int     @id @default(autoincrement())
+  id                Int       @id @default(autoincrement())
   titulo            String
   descripcion       String?
-  tipo              String
-  activo            Boolean @default(true)
-  puntos            Int     @default(10)
-  opciones          String?
+  tipo              TipoMision
+  activo            Boolean   @default(true)
+  puntos            Int       @default(10)
+  opciones          Json?
   respuestaCorrecta String?
   pista             String?
 
@@ -93,6 +113,7 @@ model Visitante {
   puntosTotales Int    @default(0)
 
   intentos          IntentoMision[]
+  recorridos        Recorrido[]
   pistasUsadas      PistaUsada[]
   caminosTerminados CaminoCompletado[]
   insigniasGanadas  InsigniaVisitante[]
@@ -117,7 +138,10 @@ model IntentoMision {
   modeloIA      String?
   versionPrompt String?
   latenciaMs    Int?
+  recorridoId   Int?
   createdAt     DateTime @default(now())
+
+  recorrido Recorrido? @relation(fields: [recorridoId], references: [id], onDelete: SetNull)
 
   visitante Visitante @relation(fields: [visitanteId], references: [id], onDelete: Cascade)
   // Restrict: una misión con respuestas de visitantes no se borra (se desactiva)
@@ -140,6 +164,27 @@ model PistaUsada {
   @@index([visitanteId, misionId])
 }
 
+// Recorrido (M1): una vuelta de un visitante por un camino (con sala opcional).
+// Los intentos nuevos quedan etiquetados con su recorrido; finalizar lo cierra.
+model Recorrido {
+  id          Int       @id @default(autoincrement())
+  visitanteId Int
+  caminoId    Int
+  salaId      Int?
+  estado      String    @default("EN_CURSO") // EN_CURSO | COMPLETADO
+  inicio      DateTime  @default(now())
+  fin         DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  visitante Visitante @relation(fields: [visitanteId], references: [id], onDelete: Cascade)
+  camino    Camino    @relation(fields: [caminoId], references: [id], onDelete: Restrict)
+  sala      Sala?     @relation(fields: [salaId], references: [id], onDelete: SetNull)
+  intentos  IntentoMision[]
+
+  @@index([visitanteId, caminoId, estado])
+}
+
 model CaminoCompletado {
   id            Int      @id @default(autoincrement())
   visitanteId   Int
@@ -156,11 +201,11 @@ model CaminoCompletado {
 
 // Insignias: recompensas por logros (ADM20 / ADM21 / ADM22 / VIS11)
 model Insignia {
-  id          Int     @id @default(autoincrement())
+  id          Int          @id @default(autoincrement())
   nombre      String
   descripcion String
   // Condición pre-armada: SIN_PISTAS | PERFECTO | SIN_FALLOS
-  tipo        String
+  tipo        TipoInsignia
   activo      Boolean @default(true)
 
   otorgadas InsigniaVisitante[]
@@ -198,13 +243,14 @@ model Sala {
   caminoId        Int
   hostVisitanteId Int
   // ESPERANDO | EN_JUEGO | FINALIZADA
-  estado          String    @default("ESPERANDO")
+  estado          EstadoSala @default(ESPERANDO)
   createdAt       DateTime  @default(now())
   finalizadaEn    DateTime?
 
   camino        Camino          @relation(fields: [caminoId], references: [id], onDelete: Cascade)
   host          Visitante       @relation("SalasHost", fields: [hostVisitanteId], references: [id], onDelete: Cascade)
   participantes SalaVisitante[]
+  recorridos    Recorrido[]
 }
 
 model SalaVisitante {
