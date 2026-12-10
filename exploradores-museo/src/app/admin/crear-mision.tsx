@@ -3,7 +3,8 @@ import { API_URL } from '../../config/api';
 import { adminFetch } from '../../utils/adminApi';
 import { View, Text, ScrollView, Pressable, TextInput, Alert, Modal, ActivityIndicator, FlatList, BackHandler } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, useFocusEffect, useRouter } from 'expo-router'; 
 import { Button } from '../../components/ui/button';
 

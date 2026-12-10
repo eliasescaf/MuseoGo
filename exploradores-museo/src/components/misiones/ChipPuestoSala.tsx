@@ -4,7 +4,7 @@
 // si esta recién arrancó (ESPERANDO).
 import { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { API_URL } from '../../config/api';
 import { visitanteFetch } from '../../utils/visitanteApi';
 import { useVisitanteStore } from '../../store/useVisitanteStore';

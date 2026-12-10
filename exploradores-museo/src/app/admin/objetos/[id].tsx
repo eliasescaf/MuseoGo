@@ -1,4 +1,5 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Pressable, ScrollView, Text, TextInput, View, Alert, Image, ActivityIndicator, Switch, BackHandler } from "react-native";

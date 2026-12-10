@@ -1,4 +1,5 @@
-import { FontAwesome6, Ionicons } from '@expo/vector-icons';
+import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import Zoomable from "../components/Zoomable";

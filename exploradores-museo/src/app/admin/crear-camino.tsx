@@ -1,4 +1,6 @@
-import { FontAwesome6, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useRouter, useFocusEffect } from "expo-router";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { Pressable, ScrollView, Text, TextInput, View, Alert, Modal, ActivityIndicator, FlatList, BackHandler } from "react-native";

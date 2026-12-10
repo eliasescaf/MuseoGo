@@ -1,4 +1,5 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useRouter, useFocusEffect} from "expo-router";
 import { useState, useCallback, useEffect, useRef } from "react";
 import * as FileSystem from 'expo-file-system/legacy';

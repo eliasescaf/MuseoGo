@@ -1,5 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Ionicons, MaterialCommunityIcons, FontAwesome6 } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
 import { Pressable, ScrollView, Text, TextInput, View, Alert, ActivityIndicator, LogBox, Switch, Modal, FlatList, BackHandler } from "react-native";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "../../../components/ui/button";

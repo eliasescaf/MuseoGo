@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function VisitanteLayout() {

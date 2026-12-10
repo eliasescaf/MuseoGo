@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Toast from 'react-native-toast-message';
 import { View, Text, TextInput, Pressable, Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import { useRouter } from "expo-router";
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { API_URL } from '../config/api';
 import { useAdminStore } from '../store/useAdminStore';
