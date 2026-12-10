@@ -158,17 +158,15 @@ const calcularResultados = async (visitanteId: number, caminoId: number, persist
             orderBy: { createdAt: 'asc' }
         });
 
-        // Puntos de la mejor respuesta por misión (aunque no haya llegado al umbral
-        // de correcta, si el visitante se quedó con ese puntaje parcial, suma).
-        // Mejorar una respuesta nunca baja el total: manda el puntaje más alto.
-        const mejorPorMision = new Map<number, (typeof todosLosIntentos)[number]>();
+        // Puntos de la ÚLTIMA respuesta por misión: "Mejorar mi respuesta" reemplaza
+        // a la anterior (coherente con lo que muestra la pantalla de la misión).
+        // Vale también para parciales: quedarse con un puntaje parcial suma.
+        // (Entre vueltas completas del camino manda el mejor total guardado, ver M10 abajo.)
+        const ultimoPorMision = new Map<number, (typeof todosLosIntentos)[number]>();
         for (const intento of todosLosIntentos) {
-            const previo = mejorPorMision.get(intento.misionId);
-            if (!previo || intento.puntaje > previo.puntaje || (intento.puntaje === previo.puntaje && intento.createdAt > previo.createdAt)) {
-                mejorPorMision.set(intento.misionId, intento);
-            }
+            ultimoPorMision.set(intento.misionId, intento);
         }
-        const puntosGanados = [...mejorPorMision.values()].reduce((sum, intento) => {
+        const puntosGanados = [...ultimoPorMision.values()].reduce((sum, intento) => {
             const factorPista = intento.usoPista ? 0.7 : 1;
             return sum + Math.round((puntosMision.get(intento.misionId) ?? 0) * intento.puntaje / 100 * factorPista);
         }, 0);

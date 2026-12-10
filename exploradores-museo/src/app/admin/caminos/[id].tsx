@@ -9,6 +9,7 @@ import { adminFetch } from "../../../utils/adminApi";
 import Zoomable from "../../../components/Zoomable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import QRCode from "react-native-qrcode-svg";
+import { generarYCompartirPdfQRs } from "../../../utils/qrPdf";
 
 LogBox.ignoreLogs([
   'findNodeHandle is deprecated in StrictMode',
@@ -39,6 +40,23 @@ export default function DetalleCaminoScreen(){
     const [caminoRequeridoId, setCaminoRequeridoId] = useState<number | null>(null);
     const [modalCaminoVisible, setModalCaminoVisible] = useState(false);
     const [mostrarQRs, setMostrarQRs] = useState(false);
+    const [generandoPdf, setGenerandoPdf] = useState(false);
+
+    const descargarPdfQRs = async () => {
+        const items = misionesSeleccionadas
+            .filter((m: any) => m.objeto?.codigoQr)
+            .map((m: any) => ({ nombre: m.objeto.nombre, codigoQr: m.objeto.codigoQr, misionTitulo: m.titulo }));
+        if (items.length === 0) return;
+        setGenerandoPdf(true);
+        try {
+            await generarYCompartirPdfQRs(items, nombre || 'Camino');
+        } catch (error) {
+            console.error(error);
+            Alert.alert('Error', 'No se pudo generar el PDF de QRs. Intentá de nuevo.');
+        } finally {
+            setGenerandoPdf(false);
+        }
+    };
 
     const nombreCaminoRequerido = caminosDisponibles.find(c => c.id === caminoRequeridoId)?.nombre;
 
@@ -565,6 +583,17 @@ export default function DetalleCaminoScreen(){
                                 <Ionicons name="close" size={24} color="#334155" />
                             </Pressable>
                         </View>
+                        <Pressable
+                            onPress={descargarPdfQRs}
+                            disabled={generandoPdf || !misionesSeleccionadas.some((m: any) => m.objeto?.codigoQr)}
+                            accessibilityLabel="Descargar PDF con todos los QRs"
+                            className={`flex-row items-center justify-center rounded-2xl py-3 mb-4 ${generandoPdf ? 'bg-blue-300' : 'bg-blue-600 active:bg-blue-700'}`}
+                        >
+                            <MaterialCommunityIcons name="file-pdf-box" size={18} color="white" />
+                            <Text className="text-white font-bold ml-2">
+                                {generandoPdf ? 'Generando PDF…' : 'Descargar PDF con todos los QRs'}
+                            </Text>
+                        </Pressable>
                         <FlatList
                             data={misionesSeleccionadas.filter((m: any) => m.objeto?.codigoQr)}
                             keyExtractor={(item: any) => String(item.id)}
