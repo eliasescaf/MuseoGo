@@ -44,6 +44,40 @@ export const loginAdmin = async (req: Request, res: Response) => {
     }
 }
 
+// Alta de administradores (ADM01, versión original de la historia): solo un admin
+// con sesión puede crear otro. El backlog vigente solo pide iniciar sesión;
+// esto se mantiene como gestión interna del panel.
+export const crearAdministrador = async (req: Request, res: Response) => {
+    try {
+        const {nombre, email, password} = req.body ?? {};
+        if (!nombre?.trim() || !email?.trim() || !password?.trim()) {
+            return res.status(400).json({ error: "El nombre, el email y la contraseña son obligatorios" });
+        }
+        const emailLimpio = email.trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLimpio)) {
+            return res.status(400).json({ error: "El email no es válido" });
+        }
+        if (password.trim().length < 8) {
+            return res.status(400).json({ error: "La contraseña debe tener al menos 8 caracteres" });
+        }
+
+        const existente = await prisma.administrador.findUnique({ where: { email: emailLimpio } });
+        if (existente) {
+            return res.status(409).json({ error: "Ya existe un administrador con ese email" });
+        }
+
+        const hashed = await bcrypt.hash(password.trim(), 10);
+        const creado = await prisma.administrador.create({
+            data: { nombre: nombre.trim(), email: emailLimpio, password: hashed },
+            select: { id: true, nombre: true, email: true }
+        });
+        res.status(201).json(creado);
+    } catch (error) {
+        console.error("Error al crear administrador: ", error);
+        res.status(500).json({ error: "Hubo un error al crear el administrador" });
+    }
+}
+
 // Estadísticas para el museo (idea del informe): qué misiones fallan más,
 // qué caminos se completan más y el puntaje promedio de los intentos.
 export const getEstadisticasMuseo = async (req: Request, res: Response) => {

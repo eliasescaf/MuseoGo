@@ -15,6 +15,8 @@ export default function Screen() {
   const [guardando, setGuardando] = useState(false);
   const [estadisticas, setEstadisticas] = useState<any>(null);
   const [mensajePost, setMensajePost] = useState('');
+  const [nuevoAdmin, setNuevoAdmin] = useState({ nombre: '', email: '', password: '' });
+  const [creandoAdmin, setCreandoAdmin] = useState(false);
   const [guardandoMensaje, setGuardandoMensaje] = useState(false);
 
   useFocusEffect(useCallback(() => {
@@ -110,6 +112,69 @@ export default function Screen() {
           )}
 
         </View>
+      </View>
+
+      {/* ADM01: alta de administradores (solo con sesión iniciada) */}
+      <View className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 mt-4">
+        <Text className="text-base font-bold text-slate-800">Nuevo administrador</Text>
+        <Text className="text-sm text-slate-500 mt-1 mb-3">
+          La nueva cuenta puede iniciar sesión en el panel con su nombre/email y contraseña.
+        </Text>
+        <TextInput
+          value={nuevoAdmin.nombre}
+          onChangeText={(v) => setNuevoAdmin({ ...nuevoAdmin, nombre: v })}
+          placeholder="Nombre"
+          className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base text-slate-800 mb-3"
+        />
+        <TextInput
+          value={nuevoAdmin.email}
+          onChangeText={(v) => setNuevoAdmin({ ...nuevoAdmin, email: v })}
+          placeholder="Email"
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 text-base text-slate-800 mb-3"
+        />
+        <TextInput
+          value={nuevoAdmin.password}
+          onChangeText={(v) => setNuevoAdmin({ ...nuevoAdmin, password: v })}
+          placeholder="Contraseña (mínimo 8 caracteres)"
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base text-slate-800"
+        />
+        <Pressable
+          onPress={async () => {
+            if (!nuevoAdmin.nombre.trim() || !nuevoAdmin.email.trim() || !nuevoAdmin.password.trim()) {
+              Alert.alert('Error', 'Completá nombre, email y contraseña');
+              return;
+            }
+            setCreandoAdmin(true);
+            try {
+              const respuesta = await adminFetch(`${API_URL}/admin`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(nuevoAdmin)
+              });
+              const data = await respuesta.json().catch(() => null);
+              if (respuesta.ok) {
+                Alert.alert('¡Listo!', `Se creó el administrador ${data?.email}`);
+                setNuevoAdmin({ nombre: '', email: '', password: '' });
+              } else {
+                Alert.alert('Error', data?.error || 'No se pudo crear el administrador');
+              }
+            } catch {
+              Alert.alert('Error', 'No se pudo conectar con el servidor');
+            } finally {
+              setCreandoAdmin(false);
+            }
+          }}
+          disabled={creandoAdmin}
+          className={`rounded-2xl h-12 items-center justify-center mt-3 ${creandoAdmin ? 'bg-blue-300' : 'bg-blue-600 active:bg-blue-700'}`}
+        >
+          <Text className="text-white font-bold">{creandoAdmin ? 'Creando…' : 'Crear administrador'}</Text>
+        </Pressable>
       </View>
 
       {/* ADM15: qué se muestra al completar una misión (vacío = textos actuales) */}
