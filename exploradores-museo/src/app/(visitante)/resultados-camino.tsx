@@ -5,6 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle } from 'react-native-svg';
 import { API_URL } from '../../config/api';
 import { visitanteFetch } from '../../utils/visitanteApi';
 import { useVisitanteStore } from '../../store/useVisitanteStore';
@@ -203,9 +204,30 @@ export default function ResultadosCaminoScreen() {
                 showsVerticalScrollIndicator={false}
             >
                 <View className="items-center mb-8">
-                    <View className="w-28 h-28 bg-amber-100 rounded-full items-center justify-center mb-6 border-4 border-amber-200 shadow-sm">
-                        <FontAwesome5 name="trophy" size={50} color="#d97706" />
-                    </View>
+                    {(() => {
+                        const RADIO = 54;
+                        const CIRC = 2 * Math.PI * RADIO;
+                        const pct = resultados.puntosPosibles > 0
+                            ? Math.min(1, resultados.puntosObtenidos / resultados.puntosPosibles)
+                            : 0;
+                        return (
+                            <View style={{ width: 128, height: 128 }} className="mb-6">
+                                <Svg width={128} height={128} viewBox="0 0 128 128">
+                                    <Circle cx={64} cy={64} r={RADIO} stroke="#FEF3C7" strokeWidth={10} fill="none" />
+                                    <Circle
+                                        cx={64} cy={64} r={RADIO} stroke="#F59E0B" strokeWidth={10} fill="none"
+                                        strokeLinecap="round" strokeDasharray={CIRC} strokeDashoffset={CIRC * (1 - pct)}
+                                        rotation={-90} originX={64} originY={64}
+                                    />
+                                </Svg>
+                                <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} className="items-center justify-center">
+                                    <FontAwesome5 name="trophy" size={20} color="#d97706" />
+                                    <Text className="text-3xl font-black text-slate-900 mt-1">+{resultados.puntosObtenidos}</Text>
+                                    <Text className="text-xs font-bold text-slate-400">de {resultados.puntosPosibles} pts</Text>
+                                </View>
+                            </View>
+                        );
+                    })()}
                     <Text className="text-sm font-bold text-amber-600 uppercase tracking-widest mb-2">
                         ¡Misión Cumplida, {alias}!
                     </Text>
@@ -233,54 +255,22 @@ export default function ResultadosCaminoScreen() {
                         </View>
                     </View>
 
-                    <View className="flex-row items-center justify-between bg-amber-50 p-4 rounded-2xl border border-amber-100 mb-4">
-                        <View className="flex-row items-center gap-3">
-                            <View className="w-10 h-10 bg-amber-200 rounded-full items-center justify-center">
-                                <MaterialCommunityIcons name="star-shooting" size={22} color="#b45309" />
-                            </View>
-                            <View>
-                                <Text className="text-sm text-amber-700 font-bold">Puntos obtenidos</Text>
-                                <Text className="text-2xl font-black text-amber-600">
-                                    +{resultados.puntosObtenidos} PTS
-                                </Text>
-                            </View>
+                    <View className="flex-row flex-wrap justify-center gap-2">
+                        <View className="flex-row items-center bg-sky-50 border border-sky-100 rounded-full px-3 py-1.5">
+                            <MaterialCommunityIcons name="lightbulb-on-outline" size={14} color="#0284c7" />
+                            <Text className="text-xs font-bold text-sky-700 ml-1.5">{resultados.estadisticas.pistasUsadas} pistas</Text>
                         </View>
-                        {resultados.puntosPosibles > 0 && (
-                            <Text className="text-xs font-bold text-amber-700/70">
-                                de {resultados.puntosPosibles}
-                            </Text>
-                        )}
-                    </View>
-
-                    {resultados.puntosPosibles > 0 && (
-                        <View className="mb-4">
-                            <View className="h-2.5 rounded-full bg-amber-100 overflow-hidden">
-                                <View
-                                    className="h-2.5 rounded-full bg-amber-500"
-                                    style={{ width: `${Math.min(100, Math.round((resultados.puntosObtenidos / resultados.puntosPosibles) * 100))}%` }}
-                                />
-                            </View>
-                            <Text className="text-xs text-slate-400 text-center mt-1.5">
-                                {Math.min(100, Math.round((resultados.puntosObtenidos / resultados.puntosPosibles) * 100))}% del máximo posible
-                            </Text>
+                        <View className="flex-row items-center bg-emerald-50 border border-emerald-100 rounded-full px-3 py-1.5">
+                            <Ionicons name="checkmark-circle" size={14} color="#059669" />
+                            <Text className="text-xs font-bold text-emerald-700 ml-1.5">{resultados.misionesCorrectas} aciertos</Text>
                         </View>
-                    )}
-
-                    <View className="flex-row gap-2">
-                        <View className="flex-1 bg-sky-50 border border-sky-100 rounded-2xl p-3 items-center">
-                            <MaterialCommunityIcons name="lightbulb-on-outline" size={18} color="#0284c7" />
-                            <Text className="text-lg font-black text-sky-700">{resultados.estadisticas.pistasUsadas}</Text>
-                            <Text className="text-[10px] font-bold text-sky-600 uppercase">Pistas</Text>
+                        <View className="flex-row items-center bg-red-50 border border-red-100 rounded-full px-3 py-1.5">
+                            <Ionicons name="close-circle" size={14} color="#dc2626" />
+                            <Text className="text-xs font-bold text-red-700 ml-1.5">{resultados.estadisticas.intentosFallidos} errores</Text>
                         </View>
-                        <View className="flex-1 bg-red-50 border border-red-100 rounded-2xl p-3 items-center">
-                            <Ionicons name="close-circle" size={18} color="#dc2626" />
-                            <Text className="text-lg font-black text-red-700">{resultados.estadisticas.intentosFallidos}</Text>
-                            <Text className="text-[10px] font-bold text-red-600 uppercase">Fallos</Text>
-                        </View>
-                        <View className="flex-1 bg-emerald-50 border border-emerald-100 rounded-2xl p-3 items-center">
-                            <MaterialCommunityIcons name="star-circle-outline" size={18} color="#059669" />
-                            <Text className="text-lg font-black text-emerald-700">{resultados.estadisticas.misionesPerfectas}</Text>
-                            <Text className="text-[10px] font-bold text-emerald-600 uppercase">Perfectas</Text>
+                        <View className="flex-row items-center bg-amber-50 border border-amber-100 rounded-full px-3 py-1.5">
+                            <MaterialCommunityIcons name="star-circle-outline" size={14} color="#d97706" />
+                            <Text className="text-xs font-bold text-amber-700 ml-1.5">{resultados.estadisticas.misionesPerfectas} perfectas</Text>
                         </View>
                     </View>
                 </View>
