@@ -9,7 +9,7 @@ export const getConfiguracion = async (req: Request, res: Response) => {
             const item = await prisma.configuracion.findUnique({ where: { clave } });
             // El mensaje post-misión (ADM15) es texto libre: vacío si no está definido
             const porDefecto = clave === 'MENSAJE_POST_MISION' ? '' : 'OFF';
-            return res.json({ clave, valor: item?.valor ?? porDefecto });
+            return res.json({ clave, valor: item?.valor ?? porDefecto, actualizadoPor: item?.actualizadoPor ?? null, actualizadoEn: item?.actualizadoEn ?? null });
         }
         const todos = await prisma.configuracion.findMany();
         res.json(todos);
@@ -31,8 +31,8 @@ export const setConfiguracion = async (req: Request, res: Response) => {
         }
         const item = await prisma.configuracion.upsert({
             where: { clave },
-            update: { valor },
-            create: { clave, valor }
+            update: { valor, actualizadoPor: req.admin?.email ?? req.admin?.nombre ?? null, actualizadoEn: new Date() },
+            create: { clave, valor, actualizadoPor: req.admin?.email ?? req.admin?.nombre ?? null, actualizadoEn: new Date() }
         });
         res.json(item);
     } catch (error) {

@@ -61,9 +61,11 @@ export default function CaminosScreen() {
         {/* Acceso a Configuración (ADM23: toggle de multijugador) */}
         <Pressable
           onPress={() => router.push("/admin/config")}
-          className="h-11 w-11 items-center justify-center rounded-2xl bg-white border border-slate-200 active:bg-slate-100"
+          accessibilityLabel="Ir a configuración y estadísticas"
+          className="h-11 flex-row items-center justify-center gap-1.5 px-3.5 rounded-2xl bg-white border border-slate-200 active:bg-slate-100"
         >
-          <Ionicons name="settings-outline" size={22} color="#64748b" />
+          <Ionicons name="settings-outline" size={20} color="#64748b" />
+          <Text className="text-xs font-bold text-slate-600">Configuración</Text>
         </Pressable>
       </View>
 

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { View, Text, TextInput, Pressable, Alert, BackHandler, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, Pressable, Alert, BackHandler, ActivityIndicator, ScrollView } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useEffect, useCallback } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { API_URL } from '../../../config/api';
 import { visitanteFetch } from '../../../utils/visitanteApi';
 import { useVisitanteStore } from '../../../store/useVisitanteStore';
@@ -17,6 +18,8 @@ export default function UnirseSalaScreen() {
 
     const [codigo, setCodigo] = useState('');
     const [uniendose, setUniendose] = useState(false);
+    const [escaneando, setEscaneando] = useState(false);
+    const [permisoCamara, pedirPermisoCamara] = useCameraPermissions();
 
     useEffect(() => {
         const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -26,8 +29,8 @@ export default function UnirseSalaScreen() {
         return () => backHandler.remove();
     }, [router]);
 
-    const unirse = async () => {
-        const pin = codigo.trim();
+    const unirse = async (pinOverride?: string) => {
+        const pin = (pinOverride ?? codigo).trim();
         if (pin.length !== 6) {
             Alert.alert("Error", "El PIN tiene 6 dígitos");
             return;
@@ -68,7 +71,7 @@ export default function UnirseSalaScreen() {
                 <Text className="text-lg font-bold text-slate-800 ml-2">Unirse a una sala</Text>
             </View>
 
-            <View className="flex-1 px-6 pt-10">
+            <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 40, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
                 <View className="items-center mb-10">
                     <View className="h-20 w-20 rounded-3xl bg-blue-50 items-center justify-center mb-4 border border-blue-100">
                         <MaterialCommunityIcons name="account-group" size={38} color="#2563eb" />
@@ -99,7 +102,7 @@ export default function UnirseSalaScreen() {
                         Escribí el PIN de 6 dígitos que te pasó el anfitrión de la sala.
                     </Text>
                     <Pressable
-                        onPress={unirse}
+                        onPress={() => unirse()}
                         disabled={uniendose || codigo.trim().length !== 6}
                         className={`h-14 rounded-2xl items-center justify-center flex-row mt-4 ${
                             codigo.trim().length === 6 && !uniendose
@@ -116,8 +119,52 @@ export default function UnirseSalaScreen() {
                             </>
                         )}
                     </Pressable>
+
+                    {!escaneando ? (
+                        <Pressable
+                            onPress={async () => {
+                                if (!permisoCamara?.granted) {
+                                    const pedido = await pedirPermisoCamara();
+                                    if (!pedido.granted) {
+                                        Alert.alert('Sin permiso de cámara', 'Necesitamos la cámara solo para leer el QR del anfitrión. También podés escribir el PIN a mano.');
+                                        return;
+                                    }
+                                }
+                                setEscaneando(true);
+                            }}
+                            className="flex-row items-center justify-center mt-4 active:opacity-70"
+                            accessibilityLabel="Escanear QR del anfitrión"
+                        >
+                            <MaterialCommunityIcons name="qrcode-scan" size={20} color="#2563eb" />
+                            <Text className="text-blue-700 font-bold ml-2">Escanear el QR del anfitrión</Text>
+                        </Pressable>
+                    ) : (
+                        <View className="mt-4">
+                            <View className="rounded-3xl overflow-hidden border border-slate-200" style={{ height: 260 }}>
+                                <CameraView
+                                    style={{ flex: 1 }}
+                                    facing="back"
+                                    barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                                    onBarcodeScanned={({ data }) => {
+                                        const pin = (data || '').replace(/\D/g, '').slice(0, 6);
+                                        setEscaneando(false);
+                                        if (pin.length === 6) {
+                                            setCodigo(pin);
+                                            unirse(pin);
+                                        } else {
+                                            Alert.alert('QR no válido', 'Ese QR no parece un PIN de sala. Escribilo a mano.');
+                                        }
+                                    }}
+                                />
+                            </View>
+                            <Text className="text-center text-slate-500 text-sm mt-2">Apuntá al QR que muestra el anfitrión</Text>
+                            <Pressable onPress={() => setEscaneando(false)} className="items-center mt-2">
+                                <Text className="text-slate-500 font-bold">Cancelar</Text>
+                            </Pressable>
+                        </View>
+                    )}
                 </View>
-            </View>
+            </ScrollView>
         </View>
         </Zoomable>
     );

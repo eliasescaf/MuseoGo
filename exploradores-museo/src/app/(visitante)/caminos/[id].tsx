@@ -46,6 +46,7 @@ export default function DetalleCaminoScreen() {
     // Si ya tenés una sala activa, en vez de "Crear" se muestra "Volver a la sala".
     useFocusEffect(
         useCallback(() => {
+            setAvance(null);
             fetch(`${API_URL}/config/MULTIJUGADOR`)
                 .then(r => r.json())
                 .then((data) => setMultijugadorOn(data.valor === 'ON'))
@@ -64,7 +65,7 @@ export default function DetalleCaminoScreen() {
                 setSalaActiva(null);
                 setAvance(null);
             }
-        }, [visitanteId])
+        }, [visitanteId, id])
     );
 
     const crearSala = async () => {

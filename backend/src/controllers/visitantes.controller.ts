@@ -178,34 +178,38 @@ export const obtenerAvanceCamino = async (req: Request, res: Response) => {
             });
         }
 
+        const misionIds = camino.misiones.map(m => m.misionId);
+        const sinEmpezar = {
+            completado: false,
+            resueltas: [] as number[],
+            resueltasCantidad: 0,
+            totalMisiones: misionIds.length,
+            siguienteMisionId: misionIds[0] ?? null,
+            siguienteOrden: misionIds.length ? 1 : null,
+        };
+
+        // Sin recorrido en curso: solo cuenta el historial de ESTE camino.
+        // (Antes se contaban aciertos por misión compartida entre caminos y el
+        // "Continuar" aparecía en todos; los intentos sin recorrido son de la era
+        // previa a M1 y no se pueden atribuir a un camino puntual.)
+        const ultimoRecorrido = await prisma.recorrido.findFirst({
+            where: { visitanteId, caminoId },
+            orderBy: { createdAt: 'desc' },
+            select: { estado: true }
+        });
+        if (ultimoRecorrido?.estado === 'COMPLETADO') {
+            return res.json({ ...sinEmpezar, completado: true });
+        }
+
         const completadoPrevio = await prisma.caminoCompletado.findUnique({
             where: { visitanteId_caminoId: { visitanteId, caminoId } },
             select: { completadoEn: true }
         });
+        if (completadoPrevio) {
+            return res.json({ ...sinEmpezar, completado: true });
+        }
 
-        const misionIds = camino.misiones.map(m => m.misionId);
-        const correctos = await prisma.intentoMision.findMany({
-            where: {
-                visitanteId,
-                misionId: { in: misionIds },
-                correcto: true,
-                ...(completadoPrevio ? { createdAt: { gt: completadoPrevio.completadoEn } } : {}),
-            },
-            select: { misionId: true },
-            distinct: ['misionId']
-        });
-        const resueltasIds = correctos.map(c => c.misionId);
-        const resueltasSet = new Set(resueltasIds);
-        const indiceSiguiente = camino.misiones.findIndex(m => !resueltasSet.has(m.misionId));
-
-        return res.json({
-            completado: !!completadoPrevio,
-            resueltas: resueltasIds,
-            resueltasCantidad: resueltasIds.length,
-            totalMisiones: misionIds.length,
-            siguienteMisionId: indiceSiguiente >= 0 ? misionIds[indiceSiguiente] : null,
-            siguienteOrden: indiceSiguiente >= 0 ? indiceSiguiente + 1 : null,
-        });
+        return res.json(sinEmpezar);
     } catch (error) {
         console.error("Error al obtener el avance del camino:", error);
         return res.status(500).json({ error: "Fallo al obtener el avance" });

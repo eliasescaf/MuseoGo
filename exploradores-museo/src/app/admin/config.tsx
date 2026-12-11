@@ -1,5 +1,6 @@
-import { Text, View, Pressable, LogBox, Alert, ActivityIndicator, TextInput } from "react-native";
-import { useState, useCallback } from "react";
+import { Text, View, Pressable, LogBox, Alert, ActivityIndicator, TextInput, ScrollView } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useState, useCallback, useRef } from "react";
 import { useFocusEffect } from "expo-router";
 import { API_URL } from "../../config/api";
 import { adminFetch } from "../../utils/adminApi";
@@ -18,6 +19,11 @@ export default function Screen() {
   const [nuevoAdmin, setNuevoAdmin] = useState({ nombre: '', email: '', password: '' });
   const [creandoAdmin, setCreandoAdmin] = useState(false);
   const [guardandoMensaje, setGuardandoMensaje] = useState(false);
+  const [atribucionMensaje, setAtribucionMensaje] = useState<{ por: string; cuando: string } | null>(null);
+  const scrollRef = useRef<any>(null);
+  const posicionMensaje = useRef(0);
+  const posicionStats = useRef(0);
+  const irASeccion = (posicion: number) => scrollRef.current?.scrollTo({ y: Math.max(0, posicion - 90), animated: true });
 
   useFocusEffect(useCallback(() => {
     fetch(`${API_URL}/config/MULTIJUGADOR`)
@@ -26,7 +32,10 @@ export default function Screen() {
       .catch(() => setMultijugador(false));
     fetch(`${API_URL}/config/MENSAJE_POST_MISION`)
       .then(r => r.json())
-      .then(data => setMensajePost(data.valor && data.valor !== 'OFF' ? data.valor : ''))
+      .then(data => {
+        setMensajePost(data.valor && data.valor !== 'OFF' ? data.valor : '');
+        if (data.actualizadoPor) setAtribucionMensaje({ por: data.actualizadoPor, cuando: data.actualizadoEn });
+      })
       .catch(() => setMensajePost(''));
     adminFetch(`${API_URL}/admin/estadisticas`)
       .then(r => r.ok ? r.json() : null)
@@ -71,16 +80,43 @@ export default function Screen() {
   };
 
   return (
-    <Zoomable>
-    <View className="flex-1 bg-slate-50 px-6 pt-16">
+    <Zoomable scrollRef={scrollRef}>
+    <ScrollView ref={scrollRef} className="flex-1 bg-slate-50" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 48 }}>
+    <View className="px-6 pt-16">
 
-      <View className="mb-8">
-        <Text className="text-3xl font-black text-slate-800 tracking-tight">
-          Configuración
-        </Text>
-        <Text className="text-slate-500 font-semibold mt-1">
-          Preferencias del sistema
-        </Text>
+      <View className="flex-row items-center mb-5">
+        <View className="w-12 h-12 rounded-2xl bg-[#0F1F3D] items-center justify-center mr-3">
+          <Ionicons name="settings" size={26} color="white" />
+        </View>
+        <View>
+          <Text className="text-3xl font-black text-slate-800 tracking-tight">
+            Configuración
+          </Text>
+          <Text className="text-slate-500 font-semibold">
+            Preferencias y estadísticas del museo
+          </Text>
+        </View>
+      </View>
+
+      {/* Barra de secciones: atajos visibles a cada bloque de la pantalla */}
+      <View className="flex-row gap-2 mb-6">
+        <Pressable onPress={() => irASeccion(0)} accessibilityLabel="Ir a configuración" className="flex-row items-center bg-[#0F1F3D] rounded-full px-3.5 py-2 active:opacity-80">
+          <Ionicons name="settings-outline" size={15} color="white" />
+          <Text className="text-white text-xs font-bold ml-1.5">Configuración</Text>
+        </Pressable>
+        <Pressable onPress={() => irASeccion(posicionMensaje.current)} accessibilityLabel="Ir al mensaje al completar" className="flex-row items-center bg-white border border-slate-200 rounded-full px-3.5 py-2 active:bg-slate-50">
+          <Ionicons name="chatbubble-ellipses-outline" size={15} color="#334155" />
+          <Text className="text-slate-700 text-xs font-bold ml-1.5">Mensaje</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => irASeccion(posicionStats.current)}
+          disabled={!estadisticas}
+          accessibilityLabel="Ir a estadísticas"
+          className={`flex-row items-center rounded-full px-3.5 py-2 border ${estadisticas ? 'bg-amber-50 border-amber-200 active:bg-amber-100' : 'bg-white border-slate-200 opacity-40'}`}
+        >
+          <Ionicons name="bar-chart-outline" size={15} color="#92400e" />
+          <Text className="text-amber-800 text-xs font-bold ml-1.5">Estadísticas</Text>
+        </Pressable>
       </View>
 
       {/* ADM23: multijugador habilitado/deshabilitado */}
@@ -178,8 +214,13 @@ export default function Screen() {
       </View>
 
       {/* ADM15: qué se muestra al completar una misión (vacío = textos actuales) */}
-      <View className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 mt-4">
+      <View onLayout={(e) => { posicionMensaje.current = e.nativeEvent.layout.y; }} className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 mt-4">
         <Text className="text-base font-bold text-slate-800">Mensaje al completar una misión</Text>
+        {atribucionMensaje && (
+          <Text className="text-xs text-slate-400 mt-1">
+            Último cambio: {atribucionMensaje.por} · {new Date(atribucionMensaje.cuando).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+          </Text>
+        )}
         <Text className="text-sm text-slate-500 mt-1 mb-3">
           Se muestra en la pantalla de resultado de cada misión. Si queda vacío, se usan los textos actuales.
         </Text>
@@ -201,7 +242,11 @@ export default function Screen() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ clave: 'MENSAJE_POST_MISION', valor: mensajePost.trim() })
               });
-              if (respuesta.ok) Alert.alert('¡Listo!', 'El mensaje se guardó');
+              if (respuesta.ok) {
+                const dataGuardada = await respuesta.clone().json().catch(() => null);
+                if (dataGuardada?.actualizadoPor) setAtribucionMensaje({ por: dataGuardada.actualizadoPor, cuando: dataGuardada.actualizadoEn });
+                Alert.alert('¡Listo!', 'El mensaje se guardó');
+              }
               else Alert.alert('Error', 'No se pudo guardar el mensaje');
             } catch {
               Alert.alert('Error', 'No se pudo conectar con el servidor');
@@ -218,7 +263,7 @@ export default function Screen() {
 
       {/* Estadísticas del museo (idea del informe): qué falla más y qué se completa más */}
       {estadisticas && (
-        <View className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 mt-4">
+        <View onLayout={(e) => { posicionStats.current = e.nativeEvent.layout.y; }} className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 mt-4">
           <Text className="text-base font-bold text-slate-800 mb-1">Estadísticas del museo</Text>
           <Text className="text-sm text-slate-500 mb-4">
             Puntaje promedio de las respuestas: {estadisticas.puntajePromedio ?? '—'}/100
@@ -248,6 +293,7 @@ export default function Screen() {
       )}
 
     </View>
+    </ScrollView>
     </Zoomable>
   );
 }

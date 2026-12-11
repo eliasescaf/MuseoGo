@@ -233,6 +233,9 @@ model InsigniaVisitante {
 model Configuracion {
   clave String @id
   valor String
+  // Último cambio (quién/cuándo) para que dos admins no se pisen en silencio
+  actualizadoPor String?
+  actualizadoEn  DateTime?
 }
 
 // Salas de exploración grupal (GRP01-GRP04)

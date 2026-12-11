@@ -14,6 +14,8 @@ import { prisma } from './prisma';
 
 
 const app = express()
+// Detrás del proxy de Render (1 salto): req.ip real para el rate-limit de la IA
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
 
 if (!process.env.GROQ_API_KEY?.trim()) {

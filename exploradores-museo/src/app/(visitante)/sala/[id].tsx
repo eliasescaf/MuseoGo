@@ -42,12 +42,23 @@ export default function SalaScreen() {
     const [cargando, setCargando] = useState(true);
     const [procesando, setProcesando] = useState(false);
     const [mostrarQR, setMostrarQR] = useState(false);
+    const [caminoCompletado, setCaminoCompletado] = useState(false);
 
     const cargarSala = useCallback(async () => {
         try {
             const response = await visitanteFetch(`${API_URL}/salas/${id}`);
             if (response.ok) {
-                setSala(await response.json());
+                const data = await response.json();
+                setSala(data);
+                // Si este visitante ya completó el camino, no se le ofrece jugarlo de nuevo:
+                // el botón ¡A jugar! se reemplaza por el aviso de completado
+                if (visitanteId && data?.camino?.id) {
+                    const respAvance = await visitanteFetch(`${API_URL}/visitantes/${visitanteId}/caminos/${data.camino.id}/avance`).catch(() => null);
+                    if (respAvance?.ok) {
+                        const avance = await respAvance.json();
+                        setCaminoCompletado(avance.completado === true);
+                    }
+                }
             } else {
                 setSala(null);
             }
@@ -56,7 +67,7 @@ export default function SalaScreen() {
         } finally {
             setCargando(false);
         }
-    }, [id]);
+    }, [id, visitanteId]);
 
     // GRP03/GRP04: actualización "en vivo" por polling
     useFocusEffect(
@@ -292,7 +303,15 @@ export default function SalaScreen() {
                 )}
 
                 {/* Botón para jugar (GRP03): el grupo recorre el mismo camino */}
-                {enJuego && (
+                {enJuego && caminoCompletado && (
+                    <View className="flex-row items-center bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-3 mb-6">
+                        <MaterialCommunityIcons name="check-decagram-outline" size={20} color="#059669" />
+                        <Text className="flex-1 text-emerald-800 font-bold ml-3">
+                            Ya completaste este camino. Esperá a que el anfitrión finalice la sala o volvé cuando quieras.
+                        </Text>
+                    </View>
+                )}
+                {enJuego && !caminoCompletado && (
                     <Pressable
                         onPress={irAJugar}
                         className="w-full h-14 bg-blue-600 rounded-2xl items-center justify-center flex-row shadow-sm active:bg-blue-700 mb-6"
