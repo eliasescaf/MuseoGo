@@ -163,9 +163,14 @@ export default function DetalleObjetosScreen(){
         const publicUrl = await subirFotoFirmada(base64, mime, extension);
 
         // Antes de considerarla guardada, comprobamos que el archivo quedó
-        // realmente accesible en el bucket (evita URLs a fotos inexistentes)
-        const respuesta = await fetch(publicUrl);
-        if (!respuesta.ok) {
+        // realmente accesible en el bucket (evita URLs a fotos inexistentes);
+        // un reintento cubre la propagación recién subido
+        let respuesta = await fetch(publicUrl).catch(() => null);
+        if (!respuesta?.ok) {
+            await new Promise((res) => setTimeout(res, 900));
+            respuesta = await fetch(publicUrl).catch(() => null);
+        }
+        if (!respuesta?.ok) {
             throw new Error("La foto no quedó disponible en el almacenamiento, intentá de nuevo");
         }
 
@@ -194,7 +199,9 @@ export default function DetalleObjetosScreen(){
             nuevaFotoUrl = await subirFoto();
           } catch (errorSubida: any) {
             console.error(errorSubida);
-            Alert.alert("Error de la nube", errorSubida?.message || "No se pudo subir la foto");
+            Alert.alert("Error de la nube", errorSubida?.message?.includes('No se pudo preparar')
+                ? `${errorSubida.message}. Revisá SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en el servidor.`
+                : (errorSubida?.message || "No se pudo subir la foto"));
             return;
           }
         }

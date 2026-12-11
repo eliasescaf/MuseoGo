@@ -156,12 +156,15 @@ export default function Screen() {
         <Text className="text-sm text-slate-500 mt-1 mb-3">
           La nueva cuenta puede iniciar sesión en el panel con su nombre/email y contraseña.
         </Text>
+        <Text className="text-sm font-bold text-slate-700 mb-1.5 ml-1">Nombre</Text>
         <TextInput
           value={nuevoAdmin.nombre}
           onChangeText={(v) => setNuevoAdmin({ ...nuevoAdmin, nombre: v })}
           placeholder="Nombre"
+          placeholderTextColor="#94A3B8"
           className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base text-slate-800 mb-3"
         />
+        <Text className="text-sm font-bold text-slate-700 mb-1.5 ml-1 mt-1">Email</Text>
         <TextInput
           value={nuevoAdmin.email}
           onChangeText={(v) => setNuevoAdmin({ ...nuevoAdmin, email: v })}
@@ -171,6 +174,7 @@ export default function Screen() {
           keyboardType="email-address"
           className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 text-base text-slate-800 mb-3"
         />
+        <Text className="text-sm font-bold text-slate-700 mb-1.5 ml-1 mt-1">Contraseña</Text>
         <TextInput
           value={nuevoAdmin.password}
           onChangeText={(v) => setNuevoAdmin({ ...nuevoAdmin, password: v })}
@@ -178,6 +182,7 @@ export default function Screen() {
           secureTextEntry
           autoCapitalize="none"
           autoCorrect={false}
+          placeholderTextColor="#94A3B8"
           className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base text-slate-800"
         />
         <Pressable
@@ -230,6 +235,7 @@ export default function Screen() {
           placeholder="Ej: ¡Buen trabajo, explorador! El museo te agradece tu visita."
           multiline
           numberOfLines={3}
+          placeholderTextColor="#94A3B8"
           className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base text-slate-800"
           style={{ minHeight: 70, textAlignVertical: 'top' }}
         />

@@ -13,7 +13,8 @@ export async function subirFotoFirmada(base64: string, mime: string, extension: 
         body: JSON.stringify({ extension }),
     });
     if (!respuestaFirma.ok) {
-        throw new Error('No se pudo preparar la subida de la foto en el servidor');
+        const dataError = await respuestaFirma.json().catch(() => null);
+        throw new Error(dataError?.error ? `No se pudo preparar la subida: ${dataError.error}` : 'No se pudo preparar la subida de la foto en el servidor');
     }
     const { signedUrl, publicUrl } = await respuestaFirma.json();
 

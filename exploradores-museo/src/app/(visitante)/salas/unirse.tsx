@@ -21,6 +21,12 @@ export default function UnirseSalaScreen() {
     const [escaneando, setEscaneando] = useState(false);
     const [permisoCamara, pedirPermisoCamara] = useCameraPermissions();
 
+    // Al volver a esta pantalla (ej. después de terminar una sala), arrancar limpio
+    useFocusEffect(useCallback(() => {
+        setUniendose(false);
+        setEscaneando(false);
+    }, []));
+
     useEffect(() => {
         const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
             router.replace('/(visitante)/caminos');
@@ -45,6 +51,10 @@ export default function UnirseSalaScreen() {
             });
             if (respuesta.ok) {
                 const sala = await respuesta.json();
+                // Resetear antes de navegar: si la pantalla queda en el stack,
+                // el botón no debe volver con el spinner pegado
+                setUniendose(false);
+                setEscaneando(false);
                 router.replace(`/(visitante)/sala/${sala.id}`);
             } else {
                 const error = await respuesta.json().catch(() => null);
